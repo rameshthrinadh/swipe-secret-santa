@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101d29"><title>Swipe Secret Santa</title><meta name="description" content="A little winter magic for the Swipe Secret Santa exchange."><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head><body>
+<main id="world" class="hero playground" aria-labelledby="title">
+<div class="scene" id="scene" aria-label="Interactive snowy village"><svg id="landscape" viewBox="0 0 960 626" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101625"/><stop offset="1" stop-color="#315162"/></linearGradient><radialGradient id="moon"><stop stop-color="#fff6d6"/><stop offset="1" stop-color="#e4ce9d"/></radialGradient><radialGradient id="warm"><stop stop-color="#ffb956" stop-opacity=".8"/><stop offset="1" stop-color="#ffb956" stop-opacity="0"/></radialGradient><linearGradient id="snowbank" x2="0" y2="1"><stop stop-color="#e7f1ef"/><stop offset="1" stop-color="#a6bfca"/></linearGradient><g id="pine"><path d="M0 0l-39 71h21l-37 60h29l-43 57h61v28h16v-28h61l-43-57h29l-37-60h21z" fill="currentColor"/></g></defs>
+<rect x="-960" width="2880" height="600" fill="url(#sky)"/><circle cx="712" cy="143" r="53" fill="url(#moon)"/><g fill="#fff0c4"><circle cx="513" cy="114" r="2"/><circle cx="580" cy="187" r="2"/><circle cx="840" cy="116" r="2"/><circle cx="887" cy="186" r="2"/><circle cx="777" cy="74" r="2"/><circle cx="402" cy="177" r="2"/><path d="M617 69v20m-10-10h20M827 247v14m-7-7h14" stroke="#f7dfb2" stroke-width="2"/></g>
+<g id="santaFlight" aria-hidden="true"><g id="santaSleigh" transform="translate(0 145)">
+<path d="M-84 0h46m-64 10h52m-41 13h33" stroke="#f6d797" stroke-opacity=".48" stroke-width="2" stroke-linecap="round"/>
+<path d="m32 13 26-5 25-3 28 4 28-4" fill="none" stroke="#ffe4a1" stroke-width="1.8"/>
+<g fill="#ad815e" stroke="#a57962" stroke-linecap="round" stroke-linejoin="round">
+<defs><g id="deer"><ellipse cx="0" cy="0" rx="13" ry="6" stroke="none"/><path d="m7-3 7-9 6 2-1 6-7 3m-20 4-6 9 8 4m8-13 8 8 8-3m-4-16-2-5 3-6m0 6 6-4" fill="none" stroke-width="3"/><ellipse cx="16" cy="-9" rx="6" ry="5" stroke="none"/></g></defs>
+<use href="#deer" x="56" y="5"/><use href="#deer" x="87" y="1"/><use href="#deer" x="118" y="5"/>
+</g>
+<circle cx="140" cy="-4" r="2.8" fill="#f17c70"/>
+<path d="M-49 12h18l5 11h-22z" fill="#897657"/><path d="M-16 15q4-13 15-8l10 14-24 5z" fill="#c34a4d"/>
+<circle cx="-2" cy="3" r="6.5" fill="#f2cfad"/><path d="M-8 5q5 10 13 0v5Q0 17-7 11z" fill="#fff4e1"/>
+<path d="M-11 1q3-12 13-8l5 7z" fill="#cf5353"/><path d="m-11 1 17-1" stroke="#fff4dc" stroke-width="3" stroke-linecap="round"/>
+<circle cx="3" cy="-8" r="2" fill="#fff4dc"/>
+<path d="M-53 16q8 6 24 4l51-3q10-1 12-9 5 10-1 18-5 9-19 9h-49q-14 0-18-19z" fill="#b83e4c" stroke="#f2c075" stroke-width="2.1"/>
+<path d="M-37 34q-2 8 0 11m51-11v11m-65 0h74q12 0 15-8" fill="none" stroke="#f2c075" stroke-width="3" stroke-linecap="round"/>
+</g></g><path d="M-960 455L-10 430 170 328l96 38 171-132 120 89 71-55 190 106 152-54L1920 430V600H-960z" fill="#456676"/><path d="M-960 490L-10 449l180-85 140 41 128-146 77 117 48-36 45 24 87-29 125 65 142-27L1920 465V600H-960z" fill="#7998a4" opacity=".62"/>
+<g color="#233e48"><use href="#pine" transform="translate(509 336) scale(.69)"/><use href="#pine" transform="translate(872 285) scale(.95)"/><use href="#pine" transform="translate(929 326) scale(.73)"/><use href="#pine" transform="translate(437 347) scale(.73)"/><use href="#pine" transform="translate(294 347) scale(.73)"/></g>
+<path d="M-960 496Q-130 511 0 495Q207 442 408 491T960 467Q1090 450 1920 479V600H-960z" fill="url(#snowbank)"/><path d="M-960 554H0Q180 486 441 543T960 522Q1070 513 1920 548V600H-960z" fill="#d9e9ec"/><path d="M668 499q-12 29-58 42t-75 59h201q-57-33-20-69l20-35z" fill="#bcced4"/>
+<ellipse id="cabinGlow" cx="702" cy="449" rx="140" ry="112" fill="url(#warm)"/>
+<path d="M593 406l110-90 119 91v103H593z" fill="#503537"/><path d="M749 370v-57h29v73" fill="#4a3337"/><path d="M580 408l124-105 131 102-14 17-117-89-112 91z" fill="#65444a"/><path d="M602 444h208m-208 16h208m-208 17h208m-208 15h208" stroke="#735047" stroke-width="3"/><rect x="670" y="439" width="51" height="71" rx="4" fill="#30282e"/><rect x="680" y="449" width="31" height="34" rx="3" class="windowlight" fill="#ffbe66"/><rect x="612" y="440" width="43" height="34" rx="4" class="windowlight" fill="#ffd48a"/><rect x="742" y="440" width="43" height="34" rx="4" class="windowlight" fill="#ffd48a"/><path d="M633 440v34m-21-17h43m108-17v34m-21-17h43" stroke="#855347" stroke-width="3"/><g id="pickupDoor" aria-hidden="true"><rect x="675" y="442" width="41" height="68" rx="3" fill="#edaa69"/><path d="M675 442l-10 7v61h10z" fill="#644138"/><path d="m716 510 26 13h-85l18-13z" fill="#ffd390" opacity=".54"/></g>
+<g color="#214448"><use href="#pine" transform="translate(526 371) scale(.72)"/></g><path d="M526 365l4 11 12 1-9 7 3 12-10-7-10 7 3-12-9-7 12-1z" fill="#f4d389"/><g id="treeLights" fill="#f7ce80"><circle cx="529" cy="410" r="3"/><circle cx="514" cy="429" r="3"/><circle cx="542" cy="450" r="3"/><circle cx="509" cy="467" r="3"/><circle cx="543" cy="487" r="3"/><circle cx="500" cy="495" r="3"/></g>
+<g transform="translate(469 520)"><rect width="39" height="26" rx="3" fill="#a84b51"/><path d="M19 0v26M0 8h39" stroke="#f3cb86" stroke-width="4"/><path d="M19 0c-20 0-8-16 0 0 10-15 21 0 0 0" stroke="#f3cb86" stroke-width="3" fill="none"/></g>
+<g transform="translate(515 532)"><rect width="29" height="22" rx="3" fill="#3b666c"/><path d="M14 0v22M0 7h29" stroke="#fae7be" stroke-width="3"/></g>
+<rect x="-960" y="599" width="2880" height="27" fill="#d9e9ec"/><g id="chimneySmoke" transform="translate(763 311)" fill="url(#smokeFade)" aria-hidden="true"><defs><radialGradient id="smokeFade"><stop offset="0" stop-color="#e7f3f7" stop-opacity=".76"/><stop offset=".68" stop-color="#d7e7ee" stop-opacity=".48"/><stop offset="1" stop-color="#d7e7ee" stop-opacity="0"/></radialGradient></defs><circle class="puff" cx="0" cy="0" r="15"/><circle class="puff" cx="0" cy="0" r="15"/><circle class="puff" cx="0" cy="0" r="15"/><circle class="puff" cx="0" cy="0" r="15"/></g></svg><canvas id="snow" aria-hidden="true"></canvas>
+<svg id="giftDelivery" viewBox="0 0 960 626" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+ <g id="deliveryShadow" fill="#416479"><ellipse cx="562" cy="549" rx="17" ry="4"/></g>
+ <g transform="translate(562 548)">
+  <g id="deliveryPowder" fill="#fff">
+   <circle cx="-3" cy="-4" r="3.4"/><circle cx="-9" cy="-1" r="2.4"/><circle cx="-8" cy="-8" r="1.8"/>
+   <circle cx="7" cy="-6" r="3"/><circle cx="13" cy="-2" r="2"/><circle cx="2" cy="-12" r="2"/>
+   <circle cx="-15" cy="-4" r="1.6"/>
+  </g>
+ </g>
+ <g id="santaParcel"><g id="droppedGiftArt">
+  <rect x="-14" y="-22" width="28" height="21" rx="3" fill="#8359a2"/>
+  <path d="M-14-6h28v2q0 3-3 3h-22q-3 0-3-3z" fill="#684482"/>
+  <rect x="-16" y="-24" width="32" height="7" rx="2" fill="#a97bc3"/>
+  <path d="M0-24v22M-15-16h30" fill="none" stroke="#f6cb70" stroke-width="3.5"/>
+  <path d="M0-24c-3-9-11-10-10-5 1 4 5 5 10 5 4-8 12-9 12-4-1 4-7 5-12 4z" fill="none" stroke="#ffe2a0" stroke-width="2.5" stroke-linecap="round"/>
+ </g></g>
+ <g id="pickupVillager" data-stage="idle" aria-hidden="true">
+  <ellipse cx="0" cy="-1" rx="12" ry="3.4" fill="#416479" opacity=".24"/>
+  <g id="villagerBody">
+   <g class="villagerLeg legBack"><path d="M5-20 6-5" stroke="#304257" stroke-width="6" stroke-linecap="round"/><path d="M5-5h4v4h-9q-2-3 5-4z" fill="#253039"/></g>
+   <g class="villagerLeg legFront"><path d="M-4-20 -5-4" stroke="#465668" stroke-width="6" stroke-linecap="round"/><path d="M-6-5h4v4h-10q-2-3 6-4z" fill="#202a33"/></g>
+   <path d="M-8-40q8-4 16 0l4 22q-11 4-23 0z" fill="var(--villager-coat,#be5557)"/>
+   <path d="M-1-39v20" stroke="#fff7ed" stroke-opacity=".45" stroke-width="1.1"/>
+   <circle cx="-1" cy="-27" r="1.2" fill="#f4d79d"/>
+   <path class="villagerBun" d="M8-52q13 1 9 15l-5 3-3-7z" fill="var(--villager-hair,#573c39)"/>
+   <circle cx="-1" cy="-48" r="8" fill="var(--villager-skin,#d4a076)"/>
+   <path d="m-7-50-4 4q1 2 4 1z" fill="var(--villager-skin,#d4a076)"/>
+   <path d="M-9-50q1-9 9-9 10 1 8 12l-4 1-1-6q-7 4-12 2z" fill="var(--villager-hair,#573c39)"/>
+   <g class="villagerHat"><path d="M-10-53q0-10 9-11 9 0 10 10z" fill="var(--villager-scarf,#f6ca79)"/><rect x="-11" y="-55" width="21" height="4" rx="2" fill="#f8e1b6"/><circle cx="-1" cy="-64" r="3" fill="#f8e1b6"/></g>
+   <circle cx="-5" cy="-48" r="1" fill="#2d2532"/>
+   <path d="M-8-41q7 3 15 0l1 4-5 1-1 7-4-1 1-6-7-2z" fill="var(--villager-scarf,#f6ca79)"/>
+   <g class="villagerArm"><path d="M4-34 -2-23 -10-21" fill="none" stroke="var(--villager-coat,#be5557)" stroke-width="6" stroke-linecap="round"/><circle cx="-11" cy="-21" r="2.6" fill="var(--villager-scarf,#f6ca79)"/></g>
+   <use id="villagerCarryGift" href="#droppedGiftArt" transform="translate(-16 -16) scale(.64)"/>
+  </g>
+ </g>
+</svg></div>
+<header class="mast"><a class="brand" href="/" aria-label="Swipe Secret Santa home"><span class="logo">✦</span><span>swipe <small>/ THE WINTER CLUB</small></span></a><div class="toggles"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button id="motion" class="quiet" aria-pressed="true">Snow on</button><button id="logout" class="quiet" hidden>Sign out</button></div></header>
+<div class="worldCopy"><p class="kicker">✦ SWIPE HOLIDAY SPECIAL</p><h1 id="title">Secret <em>Santa</em></h1><p>Secret gifts. Extremely public snowballs.</p><div class="homeActions"><button class="button primary" id="openMail">✦ Gift exchange</button><button class="button quiet" id="openAdmin" hidden>Organizer panel</button></div></div>
+<div class="playDock">
+<div class="hintLine"><p id="hint">Drag across the cabin roof or the ground to brush snow away.</p><p id="score" role="status"></p></div>
+<nav class="playTools" aria-label="Winter playground tools">
+<button class="tool" data-tool="brush" aria-pressed="true"><span aria-hidden="true">✧</span> Brush</button>
+<button class="tool" data-tool="roll" aria-pressed="false"><span aria-hidden="true">◯</span> Snowball</button>
+<button class="tool" data-tool="decorate" aria-pressed="false"><span aria-hidden="true">✦</span> Decorate</button>
+<button class="tool" id="lantern" aria-pressed="false"><span aria-hidden="true">♨</span> Light cabin</button>
+<button class="tool" id="shake"><span aria-hidden="true">❄</span> Shake globe</button>
+<button class="tool" id="reset"><span aria-hidden="true">↻</span> Reset snow</button>
+</nav>
+<details class="playHelp"><summary>Keyboard &amp; quick actions</summary><div class="row"><button class="quiet" id="clearRoof">Clear roof</button><button class="quiet" id="clearGround">Clear ground</button><button class="quiet" id="buildMan">Build snowman</button><button class="quiet" id="addOrnament">Add ornament</button></div></details>
+</div></main><dialog id="mailDialog" aria-labelledby="mailTitle"><div class="mailTop"><p class="kicker" id="mailTitle">✦ SECRET SANTA</p><form method="dialog" class="soundActions"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button class="quiet" aria-label="Close gift exchange">Close</button></form></div><section id="exchange" class="exchange"><div class="sectionLabel"><p class="kicker">✦ THE GIFT EXCHANGE</p><h2>Gift exchange</h2><p id="phaseHelp">A little mystery for Swipe teammates.</p></div><div id="app" class="panel" aria-live="polite"><p>Opening the exchange…</p></div><div id="notice" class="notice" role="status"></div></section></dialog><main id="adminPage" class="organizerPage" aria-labelledby="adminTitle" hidden>
+<header class="organizerMast"><span class="organizerBrand">✦ SWIPE / SECRET SANTA</span><div class="soundActions"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button type="button" id="closeAdmin" class="quiet">Back to winter village</button></div></header>
+<div class="organizerBody">
+<p class="kicker">THE CONTROL ROOM</p><h1 id="adminTitle" tabindex="-1">Organizer panel</h1>
+<p class="organizerIntro">All the logistics, none of the tinsel.</p>
+<div class="organizerTabs" role="tablist" aria-label="Organizer sections">
+<button type="button" role="tab" id="adminTab-overview" data-tab="overview" aria-selected="true" aria-controls="adminApp">Overview</button>
+<button type="button" role="tab" id="adminTab-teammates" data-tab="teammates" aria-selected="false" aria-controls="adminApp" tabindex="-1">Teammates</button>
+<button type="button" role="tab" id="adminTab-teams" data-tab="teams" aria-selected="false" aria-controls="adminApp" tabindex="-1">Teams</button>
+<button type="button" role="tab" id="adminTab-assignments" data-tab="assignments" aria-selected="false" aria-controls="adminApp" tabindex="-1">Assignments</button>
+<button type="button" role="tab" id="adminTab-settings" data-tab="settings" aria-selected="false" aria-controls="adminApp" tabindex="-1">Settings</button>
+</div><div id="adminNotice" class="notice" role="status"></div>
+<section id="adminApp" class="panel organizerContent" role="tabpanel" aria-labelledby="adminTab-overview" tabindex="0"></section>
+</div></main></body></html>

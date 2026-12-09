@@ -1,0 +1,291 @@
+import { createClient } from '@supabase/supabase-js';
+import { url, key } from './config.js';
+import { setupPlayground } from './playground.js';
+import { suggestedInterests, ideasFor } from './gift-ideas.js';
+
+const auth = createClient(url,key,{auth:{flowType:'pkce',storage:sessionStorage,detectSessionInUrl:true}});
+const el = id => document.getElementById(id);
+const panel=el('app'), notice=el('notice'), hero=document.querySelector('.hero');
+const { tone, shake, reduce } = setupPlayground();
+const mail=el('mailDialog'), adminPage=el('adminPage'), adminPanel=el('adminApp'), world=el('world');
+const adminButton=el('openAdmin');
+el('openMail').addEventListener('click',()=>{note();mail.showModal();refresh()});
+adminButton.addEventListener('click',()=>{
+ if(data?.admin!==true)return;
+ history.pushState(null,'','#organizer');
+ syncAdmin();renderOrganizer(data);el('adminTitle').focus();refresh();
+});
+el('closeAdmin').addEventListener('click',()=>{
+ if(adminDirty&&!window.confirm('Leave without saving your settings?'))return;
+ adminDirty=false;
+ const u=new URL(location.href);u.hash='';history.pushState(null,'',u);syncAdmin();adminButton.focus();
+});
+window.addEventListener('popstate',()=>{syncAdmin();if(!adminPage.hidden)renderOrganizer(data)});
+
+
+if(new URLSearchParams(location.search).has('code') || new URLSearchParams(location.search).has('error_description')) mail.showModal();
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const googleName=()=>{
+ const metadata=session?.user?.user_metadata;
+ return [metadata?.full_name,metadata?.name].find(v=>typeof v==='string'&&v.trim())?.trim().slice(0,70)??'';
+};
+const btn=(id,label)=>'<button class="button primary" id="'+id+'">'+label+'</button>';
+const date=s=>s?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(s))+' IST':'';
+const money=n=>n?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n):'';
+const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().slice(0,16):'';
+const indianIso=s=>new Date(s+'+05:30').toISOString();
+let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
+let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentPending=false, assignmentError=false;
+const interestOptions=suggestedInterests;
+let giftFilter='all';
+const chosenInterests=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
+
+function note(t='',admin=!adminPage.hidden){(admin?el('adminNotice'):notice).textContent=t}
+function syncAdmin(){
+ const visible=!!session&&data?.admin===true;
+ adminButton.hidden=!visible;
+ const show=visible&&location.hash==='#organizer';
+ if(show&&mail.open)mail.close();
+ adminPage.hidden=!show;
+ world.hidden=show;
+ if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter=''}
+
+}
+function enableActions(disabled){
+ for(const root of [panel,adminPanel]) root.querySelectorAll('button').forEach(x=>x.disabled=disabled);
+}
+const act = async (op,payload={})=>{
+ const {data:x,error}=await auth.rpc('swipe_santa_v1',{op,payload});
+ if(error)throw error;
+ return x;
+};
+const click=(id,fn)=>el(id)?.addEventListener('click',fn);
+const submit=(id,fn)=>el(id)?.addEventListener('submit',e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.currentTarget)))});
+async function change(op,payload={},message=''){
+ if(working)return;
+ working=true;
+ const request=++revision, isAdmin=!adminPage.hidden;
+ enableActions(true);
+ try{
+  const next=await act(op,payload);
+  if(request!==revision)return;
+  data=next;if(isAdmin)adminDirty=false;else dirty=false;note(message,isAdmin);render();
+ }catch(e){if(request===revision)note(e.message||'That didn’t work. Try again.',isAdmin)}
+ finally{if(request===revision){working=false;enableActions(false);if(isAdmin&&op==='add_team'&&!adminDirty)renderOrganizer(data)}}
+}
+function render(){
+ el('logout').hidden=!session;
+ syncAdmin();
+ if(!session){
+  panel.innerHTML='<span class="tag">SWIPE ONLY</span><h3>Hey, Santa.</h3><p>Use your <strong>@company.example.com</strong> Google account to get in.</p>'+btn('login','Continue with Google');
+  click('login',async()=>{note();el('login').disabled=true;const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:'company.example.com',prompt:'select_account'}}});if(error){note(error.message);el('login').disabled=false}});
+  return;
+ }
+ if(!data){panel.innerHTML='<h3>Checking your sign-in.</h3><p>Only Swipe Google accounts can join.</p>'+btn('retry','Try again');click('retry',refresh);return}
+ const d=data,p=d.profile,m=d.match, teams=Array.isArray(d.teams)?d.teams:[];
+ const phaseName={setup:'COMING SOON',signup:'SIGNUPS OPEN',locked:'SIGNUPS CLOSED',drawn:'MATCHES READY',revealed:'NAMES REVEALED'};
+ el('phaseHelp').textContent=[d.exchange_at?'Exchange: '+date(d.exchange_at):'A little mystery for Swipe teammates.',d.budget?'Budget: '+money(d.budget):''].filter(Boolean).join(' · ');
+ let h='<span class="tag">'+phaseName[d.phase]+'</span>';
+ if(d.phase==='setup'){h+='<h3>The elves are setting up.</h3><p>Check back when signups open.</p>'}
+ if(d.phase==='signup'&&new Date(d.signup_at)>new Date()&&teams.length<2){
+  h+='<h3>Team list coming soon.</h3><p>Once the organizer adds at least two teams, you can pick yours and save your clues.</p>'+btn('refresh','Check again');
+ } else if(d.phase==='signup'&&new Date(d.signup_at)>new Date()){
+  const options=teams.map(team=>'<option value="'+safe(team.id)+'"'+(p?.team_id===team.id?' selected':'')+'>'+safe(team.name)+'</option>').join('');
+  h+='<h3>'+(p?'You’re on the list.':'Give your Santa a clue.')+'</h3><p>Signups close '+safe(date(d.signup_at))+'. Your Santa gets clues. No name until reveal day.</p><form id="profile" class="form"><label>Your name<input name="name" maxlength="70" required value="'+safe(p?.name??googleName())+'"></label><label>Your team<select name="team_id" required><option value="">Pick your team</option>'+options+'</select></label><small class="muted">You’ll give to someone on a different team. Your team isn’t shared as a clue.</small><fieldset class="interestPicker"><legend>What are you into?</legend><div class="row interestChoices">'+interestOptions.map(k=>'<button class="chip" type="button" aria-pressed="false" aria-label="'+safe(k)+'" data-chip="'+safe(k)+'">'+safe(k)+'</button>').join('')+'</div><label for="interests">Your interests</label><input id="interests" name="interests" maxlength="300" required value="'+safe(p?.interests)+'" placeholder="Pick a few above or add your own"><small class="muted">Tap to add or remove. Separate your own ideas with commas.</small></fieldset><label>Gifts I’d love<textarea name="likes" maxlength="600" required placeholder="Good coffee, cozy socks, a tiny desk plant…">'+safe(p?.likes)+'</textarea></label><label>Things to avoid <small>(optional)</small><textarea name="avoid" maxlength="400" placeholder="Allergies? Strong feelings about mugs?">'+safe(p?.avoid)+'</textarea></label><small class="muted">No links, contact info, or clues that give you away.</small><div><button class="button primary">Save my clues</button></div></form>';
+ } else if(d.phase==='signup'||d.phase==='locked'){
+  h+='<h3>'+ (p?'Your clues are tucked away.':'Signups are closed.')+'</h3><p>'+ (p?'Check back after the draw.':'You don’t have a saved gift card.')+'</p>'+btn('refresh','Check again');
+ }
+ if(d.phase==='drawn'||d.phase==='revealed'){
+  if(!m)h+='<h3>No match this time.</h3><p>You had to save your clues before the draw to join.</p>';
+  else if(!opened)h+='<div class="gift" id="parcel"><span class="giftIcon" aria-hidden="true">🎁</span><h3>Special delivery.</h3><p>Drag the ribbon or press the button to open it.</p>'+btn('unwrap','Pull the ribbon')+'</div>';
+  else {
+   h+='<h3>'+(sawName&&m.name?'You’re gifting to '+safe(m.name)+'.':'Your mystery match.')+'</h3>';
+   if(d.phase==='revealed'&&!sawName)h+='<div class="frost" id="frost" aria-hidden="true">❄ &nbsp; Wipe here to reveal the name &nbsp; ❄</div>'+btn('revealName','Reveal name');
+   if(d.phase==='drawn')h+='<p>Clues now. Name later.</p>'+btn('refresh','Check for reveal');
+   h+='<div class="details">'+[['Interests',m.interests],['Would love',m.likes],['Avoid',m.avoid]].filter(k=>k[1]).map(k=>'<section><strong>'+k[0]+'</strong>'+safe(k[1])+'</section>').join('')+'</div>'+giftIdeasMarkup(m.interests);
+  }
+ }
+ if(!adminDirty)renderOrganizer(d);
+ if(dirty)return;
+ panel.innerHTML=h;
+ const interestField=el('interests'), chips=[...panel.querySelectorAll('[data-chip]')];
+ function updateChips(){
+  const selected=new Set(chosenInterests(interestField?.value??'').map(k=>k.toLowerCase()));
+  chips.forEach(b=>b.setAttribute('aria-pressed',String(selected.has(b.dataset.chip.toLowerCase()))));
+ }
+ chips.forEach(b=>b.addEventListener('click',()=>{
+  const list=chosenInterests(interestField.value), key=b.dataset.chip.toLowerCase();
+  const next=(list.some(v=>v.toLowerCase()===key)?list.filter(v=>v.toLowerCase()!==key):list.concat(b.dataset.chip)).join(', ');
+  if(next.length<=300){interestField.value=next;dirty=true;updateChips()}
+ }));
+ interestField?.addEventListener('input',updateChips);
+ updateChips();
+ el('giftIdeaFilter')?.addEventListener('change',e=>{
+  giftFilter=e.target.value;
+  el('giftIdeaItems').innerHTML=giftIdeaList(ideasFor(m?.interests),giftFilter);
+ });
+ panel.querySelectorAll('input,textarea,select').forEach(x=>x.addEventListener('input',()=>dirty=true));
+ submit('profile',p=>change('profile',p,'Gift card saved.'));
+ click('refresh',()=>refresh(true));
+ const unwrap=()=>{if(opened)return;opened=true;el('parcel')?.classList.add('opening');tone(523);setTimeout(render,reduce?0:480)};
+ click('unwrap',unwrap);
+ const parcel=el('parcel');let start=null;
+ parcel?.addEventListener('pointerdown',e=>{start=e.clientX;});
+ parcel?.addEventListener('pointerup',e=>{if(start!==null&&Math.abs(e.clientX-start)>40)unwrap();start=null});
+ const show=()=>{if(!m?.name||sawName)return;sawName=true;hero.classList.add('celebrate');shake();tone(660);render()};
+ click('revealName',show);
+ const frost=el('frost');let wiped=0,frostX=null;
+ frost?.addEventListener('pointerdown',e=>{frostX=e.clientX;frost.setPointerCapture(e.pointerId)});
+ frost?.addEventListener('pointermove',e=>{if(frostX===null)return;wiped+=Math.abs(e.clientX-frostX);frostX=e.clientX;frost.style.setProperty('--frost',String(Math.max(0,.7-wiped/320)));if(wiped>220)show()});
+ for(const name of ['pointerup','pointercancel'])frost?.addEventListener(name,()=>{frostX=null});
+}
+function giftIdeaList(categories,filter){
+ const selected=filter==='all'?categories:categories.filter(([name])=>name===filter);
+ return selected.flatMap(([name,,ideas])=>ideas.map(idea=>'<li><strong>'+safe(idea)+'</strong><small>'+safe(name)+'</small></li>')).join('');
+}
+function giftIdeasMarkup(interests){
+ const categories=ideasFor(interests);
+ if(!categories.length)return '<section class="ideaBox"><h4>Gift ideas</h4><p>No suggested categories match these clues. Start with their wish list above.</p></section>';
+ if(!categories.some(([name])=>name===giftFilter))giftFilter='all';
+ return '<section class="ideaBox"><h4>Gift ideas</h4><p>Starter ideas based on the clues. Check their wish list, avoid list, and budget.</p><label>Filter by interest<select id="giftIdeaFilter"><option value="all">All matching interests</option>'+categories.map(([name])=>'<option'+(giftFilter===name?' selected':'')+'>'+safe(name)+'</option>').join('')+'</select></label><ul id="giftIdeaItems" class="ideaGrid" aria-live="polite">'+giftIdeaList(categories,giftFilter)+'</ul></section>';
+}
+const tabs=[...adminPage.querySelectorAll('[data-tab]')];
+function selectAdminTab(tab,focus=false){
+ if(data?.admin!==true||adminPage.hidden||working)return;
+ if(tab===adminTab){if(focus)el('adminTab-'+tab)?.focus();return}
+ if(adminDirty&&!window.confirm('Switch tabs without saving your settings?'))return;
+ adminDirty=false;adminTab=tab;note('',true);renderOrganizer(data);
+ if(focus)el('adminTab-'+tab)?.focus();
+}
+tabs.forEach((button,index)=>{
+ button.addEventListener('click',()=>selectAdminTab(button.dataset.tab));
+ button.addEventListener('keydown',event=>{
+  const to={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+  if(to===undefined)return;
+  event.preventDefault();selectAdminTab(tabs[to].dataset.tab,true);
+ });
+});
+function rosterRows(people,filter){
+ const query=filter.toLowerCase().trim();
+ const visible=people.filter(person=>[person.name,person.email,person.team].some(v=>v?.toLowerCase().includes(query)));
+ return visible.length?visible.map(person=>'<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+'</td><td>'+safe(date(person.joined_at))+'</td></tr>').join(''):'<tr><td colspan="4">'+(people.length?'No teammates match that search.':'No gift cards yet. Even elves start at zero.')+'</td></tr>';
+}
+async function loadAssignments(){
+ if(assignmentPending||data?.admin!==true||data.phase!=='revealed'||adminPage.hidden||adminTab!=='assignments')return;
+ const actor=session.user.id;
+ assignmentPending=true;assignmentError=false;
+ try{
+  const result=await act('assignments');
+  if(session?.user.id!==actor||data?.admin!==true)return;
+  assignments=Array.isArray(result?.assignments)?result.assignments:[];
+ }catch{
+  if(session?.user.id!==actor||data?.admin!==true)return;
+  assignmentError=true;
+ }finally{
+  if(session?.user.id===actor&&data?.admin===true){
+   assignmentPending=false;
+   if(adminTab==='assignments'&&!adminPage.hidden)renderOrganizer(data);
+  }
+ }
+}
+function renderOrganizer(d){
+ if(d?.admin!==true||adminPage.hidden)return;
+ tabs.forEach(button=>{
+  const selected=button.dataset.tab===adminTab;
+  button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
+ });
+ adminPanel.setAttribute('aria-labelledby','adminTab-'+adminTab);
+ const people=Array.isArray(d.roster)?d.roster:[];
+ const teams=Array.isArray(d.teams)?d.teams:[];
+ const counts=new Map(teams.map(t=>[t.name,0]));
+ for(const p of people)if(p.team)counts.set(p.team,(counts.get(p.team)||0)+1);
+ const missing=people.filter(p=>!p.team).length, largest=Math.max(0,...counts.values());
+ const signupOpen=d.phase==='signup'&&new Date(d.signup_at)>new Date();
+ const phase={setup:'Not open yet',signup:signupOpen?'Signups open':'Cutoff reached',locked:'Signups locked',drawn:'Draw complete',revealed:'Names revealed'}[d.phase];
+ const summary='<dl class="eventSummary"><div><dt>Gift budget</dt><dd>'+safe(money(d.budget)||'Not set')+'</dd></div><div><dt>Signup cutoff (IST)</dt><dd>'+safe(date(d.signup_at)||'Not set')+'</dd></div><div><dt>Gift exchange (IST)</dt><dd>'+safe(date(d.exchange_at)||'Not set')+'</dd></div></dl>';
+ let h='';
+ if(adminTab==='overview'){
+  h='<span class="tag">'+phase+'</span><h2>Exchange overview</h2><p><strong>'+people.length+'</strong> '+(people.length===1?'teammate has':'teammates have')+' saved their gift clues.</p>'+summary;
+  h+='<div class="row organizerActions">';
+  if(d.phase==='setup')h+=teams.length<2?btn('goTeams','Add teams'):btn('goSettings','Set up the exchange');
+  if(d.phase==='signup')h+=btn('lock','Lock signups');
+  if(d.phase==='locked')h+=btn('draw','Run the draw');
+  if(d.phase==='drawn')h+=btn('reveal','Reveal names');
+  if(d.phase==='revealed')h+=btn('goAssignments','View assignments');
+  h+='</div>';
+  if(d.phase==='signup'&&teams.length<2)h+='<p class="muted">Add at least two teams before teammates can sign up.</p>'+btn('goTeams','Add teams');
+  else if(d.phase==='signup'&&people.length<2)h+='<p class="muted">You need two completed gift cards to lock signups.</p>';
+  else if(d.phase==='signup'&&missing)h+='<p class="muted">'+missing+' still need to select a team.</p>';
+  else if(d.phase==='signup'&&largest*2>people.length)h+='<p class="muted">One team has more than half the signups. More people from other teams need to join before the draw.</p>';
+ }
+ if(adminTab==='teammates'){
+  h='<h2>The nice list</h2><p>'+people.length+' signed up. Only completed gift cards count.</p><div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><button class="quiet" id="refreshRoster">Refresh roster</button></div><div class="tableScroll"><table><caption class="srOnly">Teammates with completed signups</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Signed up</th></tr></thead><tbody id="rosterRows">'+rosterRows(people,teammatesFilter)+'</tbody></table></div>';
+ }
+ if(adminTab==='teams'){
+  h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
+  if(d.phase==='setup'||d.phase==='signup')h+='<form id="addTeamForm" class="form organizerForm"><label>Team name<input name="name" maxlength="60" required placeholder="e.g. Product"></label><div><button class="button primary">Add team</button></div></form>';
+  else h+='<p class="muted">The team list is locked.</p>';
+  h+='<ul class="teamList">'+teams.map(t=>'<li><strong>'+safe(t.name)+'</strong><span>'+String(counts.get(t.name)||0)+' signed up</span></li>').join('')+'</ul>';
+  if(!teams.length)h+='<p class="muted">No teams yet. Add at least two.</p>';
+  if(missing)h+='<p class="muted">'+missing+' teammates still need to choose a team.</p>';
+ }
+ if(adminTab==='assignments'){
+  h='<h2>Who gifts to whom</h2>';
+  if(d.phase!=='revealed')h+='<div class="sealedNote"><strong>Still under wraps.</strong><p>The full list opens here after you reveal names. Until then, even the organizer can’t see pairings.</p></div>';
+  else if(assignmentError)h+='<p>Couldn’t load the assignments.</p>'+btn('retryAssignments','Try again');
+  else if(!assignments)h+='<p role="status">Unwrapping assignments…</p>';
+  else h+='<p>'+assignments.length+' assignments. Only the organizer sees this full list.</p><div class="tableScroll"><table><caption class="srOnly">Gift assignments</caption><thead><tr><th scope="col">Giver</th><th scope="col">Recipient</th></tr></thead><tbody>'+assignments.map(pair=>'<tr><th scope="row">'+safe(pair.giver)+'</th><td>'+safe(pair.recipient)+'</td></tr>').join('')+'</tbody></table></div>';
+ }
+ if(adminTab==='settings'){
+  h='<h2>Event settings</h2>';
+  if(d.phase==='setup'||d.phase==='signup')h+='<p>Set the budget and dates. No one likes a mystery deadline.</p><form id="configure" class="form organizerForm"><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="'+safe(d.budget)+'"></label><label>Signup cutoff (IST)<input type="datetime-local" name="signup_at" required value="'+safe(localDate(d.signup_at))+'"></label><label>Gift exchange (IST)<input type="datetime-local" name="exchange_at" required value="'+safe(localDate(d.exchange_at))+'"></label><div><button class="button primary">'+(d.phase==='setup'?'Open signups':'Save settings')+'</button></div></form>';
+  else h+='<p>Settings are locked now that signups have closed.</p>'+summary;
+ }
+ adminPanel.innerHTML=h;
+ if(adminTab==='assignments'&&!assignments&&!assignmentError)void loadAssignments();
+ click('retryAssignments',()=>{assignmentError=false;renderOrganizer(data)});
+ click('goSettings',()=>selectAdminTab('settings',true));
+ click('goTeams',()=>selectAdminTab('teams',true));
+ el('addTeamForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('addTeamForm',p=>change('add_team',{name:p.name},'Team added.'));
+ if(adminTab==='overview'&&d.phase==='signup'&&(people.length<2||missing||largest*2>people.length))el('lock').setAttribute('aria-disabled','true');
+ click('goAssignments',()=>selectAdminTab('assignments',true));
+ el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(people,teammatesFilter)});
+ el('configure')?.addEventListener('input',()=>adminDirty=true);
+ submit('configure',p=>{try{change('configure',{...p,signup_at:indianIso(p.signup_at),exchange_at:indianIso(p.exchange_at)},'Settings saved.')}catch{note('Enter valid dates and times.',true)}});
+ for(const [id,question,done] of [
+  ['lock','Lock the list? No more signups or gift card edits.','Signups locked.'],
+  ['draw','Run the draw? You can’t draw again.','Draw done. Clues are ready.'],
+  ['reveal','Reveal names to participants and unlock the organizer assignment list? You can’t undo this.','Names revealed.']
+ ])click(id,()=>{if(el(id)?.getAttribute('aria-disabled')!=='true'&&window.confirm(question))change(id,{},done)});
+ click('refreshRoster',()=>refresh(true));
+}
+async function refresh(explicit=false){
+ if(!session||working||(!explicit&&(dirty||adminDirty)))return;
+ const request=revision;
+ try{
+  const x=await act('status');
+  if(request!==revision||working||(!explicit&&(dirty||adminDirty)))return;
+  const changed=JSON.stringify(x)!==JSON.stringify(data);
+  data=x;
+  if(changed||explicit)render();
+  if(explicit)note(!adminPage.hidden?'Roster refreshed.':'Up to date.');
+ }catch(e){
+  if(request!==revision||working)return;
+  if(e.code==='42501'){data=null;render()}
+  note(e.message||'Couldn’t check your sign-in.');
+ }
+}
+click('logout',async()=>{
+ revision++;working=false;session=null;data=null;opened=false;sawName=false;dirty=false;giftFilter='all';adminDirty=false;note('',true);note('',false);render();
+ const {error}=await auth.auth.signOut({scope:'local'});
+ if(error){mail.showModal();note('Sign-out didn’t finish. Refresh and try again.',false)}
+});
+auth.auth.onAuthStateChange((event,s)=>{
+ setTimeout(()=>{if(!s&&event!=='INITIAL_SESSION'&&event!=='SIGNED_OUT')return;const same=session?.user.id===s?.user.id;session=s;if(!same){revision++;working=false;data=null;opened=false;sawName=false;dirty=false;giftFilter='all';render()}if(s)refresh();else render()},0);
+});
+setInterval(()=>{if(!document.hidden)refresh()},20000);
+const authError=new URLSearchParams(location.search).get('error_description')??new URLSearchParams(location.hash.slice(1)).get('error_description');
+if(authError)note('Google sign-in didn’t finish. Please try again with your Swipe account.');
+if(new URLSearchParams(location.search).has('code'))setTimeout(()=>{const u=new URL(location.href);u.searchParams.delete('code');history.replaceState(null,'',u)},3500);
+
