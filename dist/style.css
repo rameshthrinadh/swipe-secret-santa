@@ -138,3 +138,4 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 .soundActions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px}.soundActions [data-site-sound]{white-space:nowrap}
 .teamActions{margin-top:8px;gap:6px}.teamActions [aria-disabled=true]{cursor:not-allowed}
+.swipeLogoBadge{display:inline-flex;flex:none;align-items:center;padding:5px 9px;background:#fff5e7;border-radius:9px}.swipeLogoBadge img{display:block;width:clamp(74px,8vw,96px);height:auto}
