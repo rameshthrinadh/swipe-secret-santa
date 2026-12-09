@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
-import { url, key } from './config.js';
+import { url, key, companyDomain } from './config.js';
 import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 
-const auth = createClient(url,key,{auth:{flowType:'pkce',storage:sessionStorage,detectSessionInUrl:true}});
+const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',storage:sessionStorage,detectSessionInUrl:true}}) : null;
 const el = id => document.getElementById(id);
 const panel=el('app'), notice=el('notice'), hero=document.querySelector('.hero');
 const { tone, shake, reduce } = setupPlayground();
@@ -76,9 +76,10 @@ async function change(op,payload={},message=''){
 function render(){
  el('logout').hidden=!session;
  syncAdmin();
+ if(!auth){panel.innerHTML='<h3>The elves are setting up.</h3><p>The gift exchange isn’t connected yet. The winter village is open.</p>';return}
  if(!session){
-  panel.innerHTML='<span class="tag">SWIPE ONLY</span><h3>Hey, Santa.</h3><p>Use your <strong>@company.example.com</strong> Google account to get in.</p>'+btn('login','Continue with Google');
-  click('login',async()=>{note();el('login').disabled=true;const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:'company.example.com',prompt:'select_account'}}});if(error){note(error.message);el('login').disabled=false}});
+  panel.innerHTML='<span class="tag">SWIPE ONLY</span><h3>Hey, Santa.</h3><p>Use your <strong>@'+safe(companyDomain)+'</strong> Google account to get in.</p>'+btn('login','Continue with Google');
+  click('login',async()=>{note();el('login').disabled=true;const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:companyDomain,prompt:'select_account'}}});if(error){note(error.message);el('login').disabled=false}});
   return;
  }
  if(!data){panel.innerHTML='<h3>Checking your sign-in.</h3><p>Only Swipe Google accounts can join.</p>'+btn('retry','Try again');click('retry',refresh);return}
@@ -281,7 +282,8 @@ click('logout',async()=>{
  const {error}=await auth.auth.signOut({scope:'local'});
  if(error){mail.showModal();note('Sign-out didn’t finish. Refresh and try again.',false)}
 });
-auth.auth.onAuthStateChange((event,s)=>{
+if(!auth)render();
+auth?.auth.onAuthStateChange((event,s)=>{
  setTimeout(()=>{if(!s&&event!=='INITIAL_SESSION'&&event!=='SIGNED_OUT')return;const same=session?.user.id===s?.user.id;session=s;if(!same){revision++;working=false;data=null;opened=false;sawName=false;dirty=false;giftFilter='all';render()}if(s)refresh();else render()},0);
 });
 setInterval(()=>{if(!document.hidden)refresh()},20000);
