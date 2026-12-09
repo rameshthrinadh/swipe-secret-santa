@@ -36,7 +36,7 @@ const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().sli
 const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
 let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentPending=false, assignmentError=false;
-let teamEdit=null;
+let teamEdit=null, checkedInUser=null, rosterStatus='all';
 const interestOptions=suggestedInterests;
 let giftFilter='all';
 const chosenInterests=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
@@ -49,7 +49,7 @@ function syncAdmin(){
  if(show&&mail.open)mail.close();
  adminPage.hidden=!show;
  world.hidden=show;
- if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null}
+ if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null;rosterStatus='all'}
 
 }
 function enableActions(disabled){
@@ -167,10 +167,13 @@ tabs.forEach((button,index)=>{
   event.preventDefault();selectAdminTab(tabs[to].dataset.tab,true);
  });
 });
-function rosterRows(people,filter){
+function rosterRows(people,filter,status='all'){
  const query=filter.toLowerCase().trim();
- const visible=people.filter(person=>[person.name,person.email,person.team].some(v=>v?.toLowerCase().includes(query)));
- return visible.length?visible.map(person=>'<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+'</td><td>'+safe(date(person.joined_at))+'</td></tr>').join(''):'<tr><td colspan="4">'+(people.length?'No teammates match that search.':'No gift cards yet. Even elves start at zero.')+'</td></tr>';
+ const visible=people.filter(person=>(status==='all'||status===(person.saved?'saved':'pending'))&&[person.name,person.email,person.team].some(v=>v?.toLowerCase().includes(query)));
+ return visible.length?visible.map(person=>{
+  const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd></dl></details>':'<span class="muted">Not yet saved</span>';
+  return '<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+'</td><td><span class="rosterStatus '+(person.saved?'saved':'pending')+'">'+(person.saved?'Saved':'Pending')+'</span></td><td>'+card+'</td><td>'+safe(date(person.joined_at))+'</td></tr>';
+ }).join(''):'<tr><td colspan="6">'+(people.length?'No teammates match those filters.':'No sign-ins or saved gift cards yet.')+'</td></tr>';
 }
 async function loadAssignments(){
  if(assignmentPending||data?.admin!==true||data.phase!=='revealed'||adminPage.hidden||adminTab!=='assignments')return;
@@ -199,6 +202,8 @@ function renderOrganizer(d){
  adminPanel.setAttribute('aria-labelledby','adminTab-'+adminTab);
  const people=Array.isArray(d.roster)?d.roster:[];
  const teams=Array.isArray(d.teams)?d.teams:[];
+ const pending=Array.isArray(d.pending_roster)?d.pending_roster:[];
+ const roster=[...people.map(p=>({...p,saved:true})),...pending.map(p=>({...p,saved:false}))];
  const counts=new Map(teams.map(t=>[t.name,0]));
  for(const p of people)if(p.team)counts.set(p.team,(counts.get(p.team)||0)+1);
  const missing=people.filter(p=>!p.team).length, largest=Math.max(0,...counts.values());
@@ -221,7 +226,7 @@ function renderOrganizer(d){
   else if(d.phase==='signup'&&largest*2>people.length)h+='<p class="muted">One team has more than half the signups. More people from other teams need to join before the draw.</p>';
  }
  if(adminTab==='teammates'){
-  h='<h2>The nice list</h2><p>'+people.length+' signed up. Only completed gift cards count.</p><div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><button class="quiet" id="refreshRoster">Refresh roster</button></div><div class="tableScroll"><table><caption class="srOnly">Teammates with completed signups</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Signed up</th></tr></thead><tbody id="rosterRows">'+rosterRows(people,teammatesFilter)+'</tbody></table></div>';
+  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates have signed in to Secret Santa but haven’t saved a card. People who haven’t signed in aren’t listed.</p><div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button></div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus)+'</tbody></table></div>';
  }
  if(adminTab==='teams'){
   h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
@@ -273,7 +278,8 @@ function renderOrganizer(d){
  }
  if(adminTab==='overview'&&d.phase==='signup'&&(people.length<2||missing||largest*2>people.length))el('lock').setAttribute('aria-disabled','true');
  click('goAssignments',()=>selectAdminTab('assignments',true));
- el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(people,teammatesFilter)});
+ el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
+ el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
  el('configure')?.addEventListener('input',()=>adminDirty=true);
  submit('configure',p=>{try{change('configure',{...p,signup_at:indianIso(p.signup_at),exchange_at:indianIso(p.exchange_at)},'Settings saved.')}catch{note('Enter valid dates and times.',true)}});
  for(const [id,question,done] of [
@@ -287,8 +293,10 @@ async function refresh(explicit=false){
  if(!session||working||(!explicit&&(dirty||adminDirty)))return;
  const request=revision;
  try{
-  const x=await act('status');
+  const actor=session.user.id;
+  const x=await act(checkedInUser===actor?'status':'check_in');
   if(request!==revision||working||(!explicit&&(dirty||adminDirty)))return;
+  checkedInUser=actor;
   const changed=JSON.stringify(x)!==JSON.stringify(data);
   data=x;
   if(changed||explicit)render();
@@ -300,7 +308,7 @@ async function refresh(explicit=false){
  }
 }
 click('logout',async()=>{
- revision++;working=false;session=null;data=null;opened=false;sawName=false;dirty=false;giftFilter='all';adminDirty=false;note('',true);note('',false);render();
+ revision++;working=false;session=null;checkedInUser=null;data=null;opened=false;sawName=false;dirty=false;giftFilter='all';adminDirty=false;note('',true);note('',false);render();
  const {error}=await auth.auth.signOut({scope:'local'});
  if(error){mail.showModal();note('Sign-out didn’t finish. Refresh and try again.',false)}
 });

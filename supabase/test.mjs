@@ -22,6 +22,7 @@ await db.exec(await readFile(new URL('./organizer_account.sql',import.meta.url),
 await db.exec(await readFile(new URL('./revealed_assignments.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./cross_team_draw.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./team_management.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('./admin_gift_cards.sql',import.meta.url),'utf8'));
 assert.equal((await q('select claim_hash from swipe_santa.event')).rows[0].claim_hash,null);
 const actor=async(i,role='authenticated')=>{await db.exec('reset role; set role '+role);await q("select set_config('request.jwt.claim.sub',$1,false)",[i?uid(i):''])};
 const call=async(op,p={})=>(await q('select public.swipe_santa_v1($1,$2) as d',[op,JSON.stringify(p)])).rows[0].d;
@@ -60,6 +61,14 @@ assert.equal((await call('rename_team',{team_id:temp.id,name:' Renamed  Team '})
 assert.equal((await call('delete_team',{team_id:temp.id})).teams.length,3);
 await assert.rejects(call('delete_team',{team_id:temp.id}),/no longer/);
 await actor(2);assert.equal((await call('status')).teams.length,3);
+const checkedIn=await call('check_in');
+assert.equal(checkedIn.pending_roster,undefined);
+assert.equal(checkedIn.roster,undefined);
+await assert.rejects(q('select * from swipe_santa.check_ins'),/permission denied/);
+await actor(1);assert.equal((await call('status')).pending_roster.length,1);
+await actor(2);await call('check_in');
+await actor(1);assert.equal((await call('status')).pending_roster.length,1);
+
 await assert.rejects(call('profile',{...profile(2),team_id:'not an option'}),/Pick your team/);
 for(const i of users){
  await actor(i);
@@ -73,7 +82,11 @@ await assert.rejects(call('delete_team',{team_id:teams[0].id}),/Only empty/);
 assert.equal((await call('rename_team',{team_id:teams[0].id,name:'Team Alpha'})).roster.filter(p=>p.team==='Team Alpha').length,2);
 const roster=(await call('status')).roster;
 assert.equal(roster.length,5);
-assert.deepEqual(Object.keys(roster[0]).sort(),['email','joined_at','name','team']);
+assert.deepEqual(Object.keys(roster[0]).sort(),['avoid','email','interests','joined_at','likes','name','team']);
+assert.equal(roster[0].interests,'Interests 1');
+assert.equal(roster[0].likes,'Likes 1');
+assert.equal(roster[0].avoid,'Avoid 1');
+assert.deepEqual((await call('status')).pending_roster,[]);
 assert.equal(roster[0].email,'Organizer@company.example.com');
 assert.equal(roster[1].team,'Team Alpha');
 await call('lock');await assert.rejects(call('rename_team',{team_id:teams[0].id,name:'Late rename'}),/locked/);await assert.rejects(call('delete_team',{team_id:teams[0].id}),/locked/);await assert.rejects(call('add_team',{name:'Late team'}),/locked/);await assert.rejects(call('profile',{name:'change'}),/closed/);await call('draw');await assert.rejects(call('draw'),/cannot/);await assert.rejects(call('assignments'),/sealed/);
