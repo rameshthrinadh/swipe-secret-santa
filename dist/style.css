@@ -138,4 +138,4 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 .soundActions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px}.soundActions [data-site-sound]{white-space:nowrap}
 .teamActions{margin-top:8px;gap:6px}.teamActions [aria-disabled=true]{cursor:not-allowed}
-.swipeMark{display:block;flex:none;width:34px;height:34px}
+.swipeMark{display:block;flex:none;width:1.2em;height:1.2em}.mast .brand{color:var(--cream);gap:8px}
