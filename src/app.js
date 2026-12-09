@@ -17,7 +17,7 @@ adminButton.addEventListener('click',()=>{
 });
 el('closeAdmin').addEventListener('click',()=>{
  if(adminDirty&&!window.confirm('Leave without saving your settings?'))return;
- adminDirty=false;
+ adminDirty=false;teamEdit=null;
  const u=new URL(location.href);u.hash='';history.pushState(null,'',u);syncAdmin();adminButton.focus();
 });
 window.addEventListener('popstate',()=>{syncAdmin();if(!adminPage.hidden)renderOrganizer(data)});
@@ -36,6 +36,7 @@ const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().sli
 const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
 let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentPending=false, assignmentError=false;
+let teamEdit=null;
 const interestOptions=suggestedInterests;
 let giftFilter='all';
 const chosenInterests=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
@@ -48,7 +49,7 @@ function syncAdmin(){
  if(show&&mail.open)mail.close();
  adminPage.hidden=!show;
  world.hidden=show;
- if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter=''}
+ if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null}
 
 }
 function enableActions(disabled){
@@ -69,7 +70,7 @@ async function change(op,payload={},message=''){
  try{
   const next=await act(op,payload);
   if(request!==revision)return;
-  data=next;if(isAdmin)adminDirty=false;else dirty=false;note(message,isAdmin);render();
+  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null}else dirty=false;note(message,isAdmin);render();
  }catch(e){if(request===revision)note(e.message||'That didn’t work. Try again.',isAdmin)}
  finally{if(request===revision){working=false;enableActions(false);if(isAdmin&&op==='add_team'&&!adminDirty)renderOrganizer(data)}}
 }
@@ -155,7 +156,7 @@ function selectAdminTab(tab,focus=false){
  if(data?.admin!==true||adminPage.hidden||working)return;
  if(tab===adminTab){if(focus)el('adminTab-'+tab)?.focus();return}
  if(adminDirty&&!window.confirm('Switch tabs without saving your settings?'))return;
- adminDirty=false;adminTab=tab;note('',true);renderOrganizer(data);
+ adminDirty=false;teamEdit=null;adminTab=tab;note('',true);renderOrganizer(data);
  if(focus)el('adminTab-'+tab)?.focus();
 }
 tabs.forEach((button,index)=>{
@@ -224,9 +225,14 @@ function renderOrganizer(d){
  }
  if(adminTab==='teams'){
   h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
-  if(d.phase==='setup'||d.phase==='signup')h+='<form id="addTeamForm" class="form organizerForm"><label>Team name<input name="name" maxlength="60" required placeholder="e.g. Product"></label><div><button class="button primary">Add team</button></div></form>';
+  const editable=d.phase==='setup'||d.phase==='signup';
+  if(editable)h+='<p class="muted">Rename any team before lock. Only empty teams can be deleted.</p><form id="addTeamForm" class="form organizerForm"><label>Team name<input name="name" maxlength="60" required placeholder="e.g. Product"></label><div><button class="button primary">Add team</button></div></form>';
   else h+='<p class="muted">The team list is locked.</p>';
-  h+='<ul class="teamList">'+teams.map(t=>'<li><strong>'+safe(t.name)+'</strong><span>'+String(counts.get(t.name)||0)+' signed up</span></li>').join('')+'</ul>';
+  h+='<ul class="teamList">'+teams.map(t=>{
+   const count=counts.get(t.name)||0;
+   if(editable&&teamEdit===t.id)return '<li><form id="renameTeamForm" class="form"><label>New team name<input id="renameTeamName" name="name" maxlength="60" required value="'+safe(t.name)+'"></label><div class="row"><button class="button primary">Save name</button><button type="button" id="cancelTeamEdit" class="quiet">Cancel</button></div></form></li>';
+   return '<li><strong>'+safe(t.name)+'</strong><span>'+count+' signed up</span>'+(editable?'<div class="row teamActions"><button type="button" class="quiet" data-rename-team="'+safe(t.id)+'" aria-label="Rename '+safe(t.name)+'">Rename</button><button type="button" class="quiet" data-delete-team="'+safe(t.id)+'" aria-label="Delete '+safe(t.name)+'"'+(count?' aria-disabled="true" title="Only empty teams can be deleted"':'')+'>Delete</button></div>':'')+'</li>';
+  }).join('')+'</ul>';
   if(!teams.length)h+='<p class="muted">No teams yet. Add at least two.</p>';
   if(missing)h+='<p class="muted">'+missing+' teammates still need to choose a team.</p>';
  }
@@ -249,6 +255,22 @@ function renderOrganizer(d){
  click('goTeams',()=>selectAdminTab('teams',true));
  el('addTeamForm')?.addEventListener('input',()=>adminDirty=true);
  submit('addTeamForm',p=>change('add_team',{name:p.name},'Team added.'));
+ if(adminTab==='teams'){
+  const cancelEdit=()=>{const buttonId=teamEdit;teamEdit=null;adminDirty=false;note('',true);renderOrganizer(data);[...adminPanel.querySelectorAll('[data-rename-team]')].find(b=>b.dataset.renameTeam===buttonId)?.focus()};
+  click('cancelTeamEdit',cancelEdit);
+  submit('renameTeamForm',p=>change('rename_team',{team_id:teamEdit,name:p.name},'Team renamed.'));
+  adminPanel.querySelectorAll('[data-rename-team]').forEach(b=>b.addEventListener('click',()=>{
+   if(working||teamEdit===b.dataset.renameTeam)return;
+   if(adminDirty&&!window.confirm('Discard your unsaved team changes?'))return;
+   teamEdit=b.dataset.renameTeam;adminDirty=true;note('',true);renderOrganizer(data);el('renameTeamName')?.select();
+  }));
+  adminPanel.querySelectorAll('[data-delete-team]').forEach(b=>b.addEventListener('click',()=>{
+   if(working||b.getAttribute('aria-disabled')==='true')return;
+   if(adminDirty){note('Save or cancel your team changes before deleting a team.',true);return}
+   const team=teams.find(t=>t.id===b.dataset.deleteTeam);
+   if(team&&window.confirm('Delete “'+team.name+'”?'))change('delete_team',{team_id:team.id},'Team deleted.');
+  }));
+ }
  if(adminTab==='overview'&&d.phase==='signup'&&(people.length<2||missing||largest*2>people.length))el('lock').setAttribute('aria-disabled','true');
  click('goAssignments',()=>selectAdminTab('assignments',true));
  el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(people,teammatesFilter)});
