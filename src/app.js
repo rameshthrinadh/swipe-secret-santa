@@ -39,7 +39,9 @@ let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null,
 let teamEdit=null, checkedInUser=null, rosterStatus='all';
 const interestOptions=suggestedInterests;
 let giftFilter='all';
+const interestKey=value=>value.trim().replace(/\s+/g,' ').toLowerCase();
 const chosenInterests=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
+const interestCount=v=>new Set(chosenInterests(v).map(interestKey)).size;
 
 function note(t='',admin=!adminPage.hidden){(admin?el('adminNotice'):notice).textContent=t}
 function syncAdmin(){
@@ -93,7 +95,7 @@ function render(){
   h+='<h3>Team list coming soon.</h3><p>Once the organizer adds at least two teams, you can pick yours and save your clues.</p>'+btn('refresh','Check again');
  } else if(d.phase==='signup'&&new Date(d.signup_at)>new Date()){
   const options=teams.map(team=>'<option value="'+safe(team.id)+'"'+(p?.team_id===team.id?' selected':'')+'>'+safe(team.name)+'</option>').join('');
-  h+='<h3>'+(p?'You’re on the list.':'Give your Santa a clue.')+'</h3><p>Signups close '+safe(date(d.signup_at))+'. Your Santa gets clues. No name until reveal day.</p><form id="profile" class="form"><label>Your name<input name="name" maxlength="70" required value="'+safe(p?.name??googleName())+'"></label><label>Your team<select name="team_id" required><option value="">Pick your team</option>'+options+'</select></label><small class="muted">You’ll give to someone on a different team. Your team isn’t shared as a clue.</small><fieldset class="interestPicker"><legend>What are you into?</legend><div class="row interestChoices">'+interestOptions.map(k=>'<button class="chip" type="button" aria-pressed="false" aria-label="'+safe(k)+'" data-chip="'+safe(k)+'">'+safe(k)+'</button>').join('')+'</div><label for="interests">Your interests</label><input id="interests" name="interests" maxlength="300" required value="'+safe(p?.interests)+'" placeholder="Pick a few above or add your own"><small class="muted">Tap to add or remove. Separate your own ideas with commas.</small></fieldset><label>Gifts I’d love<textarea name="likes" maxlength="600" required placeholder="Good coffee, cozy socks, a tiny desk plant…">'+safe(p?.likes)+'</textarea></label><label>Things to avoid <small>(optional)</small><textarea name="avoid" maxlength="400" placeholder="Allergies? Strong feelings about mugs?">'+safe(p?.avoid)+'</textarea></label><small class="muted">No links, contact info, or clues that give you away.</small><div><button class="button primary">Save my clues</button></div></form>';
+  h+='<h3>'+(p?'You’re on the list.':'Give your Santa a clue.')+'</h3><p>Signups close '+safe(date(d.signup_at))+'. Your Santa gets clues. No name until reveal day.</p><form id="profile" class="form"><label>Your name<input name="name" maxlength="70" required value="'+safe(p?.name??googleName())+'"></label><label>Your team<select name="team_id" required><option value="">Pick your team</option>'+options+'</select></label><small class="muted">You’ll give to someone on a different team. Your team isn’t shared as a clue.</small><fieldset class="interestPicker"><legend>What are you into?</legend><div class="row interestChoices">'+interestOptions.map(k=>'<button class="chip" type="button" aria-pressed="false" aria-label="'+safe(k)+'" data-chip="'+safe(k)+'">'+safe(k)+'</button>').join('')+'</div><label for="interests">Your interests</label><input id="interests" aria-describedby="interestLimitHint" name="interests" maxlength="300" required value="'+safe(p?.interests)+'" placeholder="Pick a few above or add your own"><small class="muted">Tap to add or remove. Separate your own ideas with commas.</small><small id="interestLimitHint" class="muted" aria-live="polite"></small></fieldset><label>Gifts I’d love<textarea name="likes" maxlength="600" required placeholder="Good coffee, cozy socks, a tiny desk plant…">'+safe(p?.likes)+'</textarea></label><label>Things to avoid <small>(optional)</small><textarea name="avoid" maxlength="400" placeholder="Allergies? Strong feelings about mugs?">'+safe(p?.avoid)+'</textarea></label><small class="muted">No links, contact info, or clues that give you away.</small><div><button class="button primary">Save my clues</button></div></form>';
  } else if(d.phase==='signup'||d.phase==='locked'){
   h+='<h3>'+ (p?'Your clues are tucked away.':'Signups are closed.')+'</h3><p>'+ (p?'Check back after the draw.':'You don’t have a saved gift card.')+'</p>'+btn('refresh','Check again');
  }
@@ -111,13 +113,28 @@ function render(){
  if(dirty)return;
  panel.innerHTML=h;
  const interestField=el('interests'), chips=[...panel.querySelectorAll('[data-chip]')];
+ const limit=d.max_interests;
+ const hint=el('interestLimitHint');
  function updateChips(){
-  const selected=new Set(chosenInterests(interestField?.value??'').map(k=>k.toLowerCase()));
-  chips.forEach(b=>b.setAttribute('aria-pressed',String(selected.has(b.dataset.chip.toLowerCase()))));
+  if(!interestField)return;
+  const selected=new Set(chosenInterests(interestField.value).map(interestKey));
+  const count=selected.size, over=limit!=null&&count>limit;
+  chips.forEach(b=>{
+   const picked=selected.has(interestKey(b.dataset.chip));
+   b.setAttribute('aria-pressed',String(picked));
+   b.setAttribute('aria-disabled',String(!picked&&limit!=null&&count>=limit));
+  });
+  interestField.setCustomValidity(over?'Choose no more than '+limit+' interests.':count===0?'Add at least one interest.':'');
+  if(hint)hint.textContent=limit==null?count+' selected':count+' of '+limit+' selected'+(over?' · Remove '+(count-limit)+' to save.':'');
  }
  chips.forEach(b=>b.addEventListener('click',()=>{
-  const list=chosenInterests(interestField.value), key=b.dataset.chip.toLowerCase();
-  const next=(list.some(v=>v.toLowerCase()===key)?list.filter(v=>v.toLowerCase()!==key):list.concat(b.dataset.chip)).join(', ');
+  const list=chosenInterests(interestField.value),key=interestKey(b.dataset.chip);
+  const removing=list.some(v=>interestKey(v)===key);
+  if(!removing&&limit!=null&&interestCount(interestField.value)>=limit){
+   if(hint)hint.textContent='Limit reached. Remove an interest to add another.';
+   return;
+  }
+  const next=(removing?list.filter(v=>interestKey(v)!==key):list.concat(b.dataset.chip)).join(', ');
   if(next.length<=300){interestField.value=next;dirty=true;updateChips()}
  }));
  interestField?.addEventListener('input',updateChips);
@@ -251,7 +268,8 @@ function renderOrganizer(d){
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
   if(d.phase==='setup'||d.phase==='signup')h+='<p>Set the budget and dates. No one likes a mystery deadline.</p><form id="configure" class="form organizerForm"><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="'+safe(d.budget)+'"></label><label>Signup cutoff (IST)<input type="datetime-local" name="signup_at" required value="'+safe(localDate(d.signup_at))+'"></label><label>Gift exchange (IST)<input type="datetime-local" name="exchange_at" required value="'+safe(localDate(d.exchange_at))+'"></label><div><button class="button primary">'+(d.phase==='setup'?'Open signups':'Save settings')+'</button></div></form>';
-  else h+='<p>Settings are locked now that signups have closed.</p>'+summary;
+  if(d.phase==='setup'||d.phase==='signup')h+='<hr><form id="interestLimitForm" class="form organizerForm"><label>Maximum interests per teammate<input type="number" inputmode="numeric" name="max_interests" min="1" max="150" step="1" placeholder="No limit" value="'+safe(d.max_interests??'')+'"></label><small class="muted">Leave blank for no limit. Counts chips and typed interests together. Existing cards stay saved.</small><div><button class="button primary">Save interest limit</button></div></form>';
+  else h+='<p>Settings are locked now that signups have closed.</p>'+summary+'<p>Maximum interests: '+safe(d.max_interests??'No limit')+'</p>';
  }
  adminPanel.innerHTML=h;
  if(adminTab==='assignments'&&!assignments&&!assignmentError)void loadAssignments();
@@ -280,6 +298,8 @@ function renderOrganizer(d){
  click('goAssignments',()=>selectAdminTab('assignments',true));
  el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
  el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
+ el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('interestLimitForm',p=>change('set_interest_limit',{max_interests:p.max_interests===''?null:Number(p.max_interests)},'Interest limit saved.'));
  el('configure')?.addEventListener('input',()=>adminDirty=true);
  submit('configure',p=>{try{change('configure',{...p,signup_at:indianIso(p.signup_at),exchange_at:indianIso(p.exchange_at)},'Settings saved.')}catch{note('Enter valid dates and times.',true)}});
  for(const [id,question,done] of [

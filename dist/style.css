@@ -140,3 +140,4 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .teamActions{margin-top:8px;gap:6px}.teamActions [aria-disabled=true]{cursor:not-allowed}
 .swipeMark{display:block;flex:none;width:1.2em;height:1.2em}.mast .brand{color:var(--cream);gap:8px}
 .organizerPage .rosterTable{min-width:680px}.rosterCard summary{cursor:pointer;color:var(--gold);white-space:nowrap}.rosterCard dl{margin:8px 0 0;min-width:160px}.rosterCard dt{font-weight:700}.rosterCard dd{margin:0 0 8px;white-space:pre-wrap}.rosterStatus{font-size:.8rem;border-radius:20px;padding:3px 8px;border:1px solid var(--line)}.rosterStatus.saved{color:#b0e7c7}.rosterStatus.pending{color:var(--gold)}
+.interestChoices .chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}#interestLimitHint{display:block;margin-top:5px}
