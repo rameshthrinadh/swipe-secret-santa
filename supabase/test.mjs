@@ -24,6 +24,7 @@ await db.exec(await readFile(new URL('./cross_team_draw.sql',import.meta.url),'u
 await db.exec(await readFile(new URL('./team_management.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./admin_gift_cards.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./interest_limit.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('./profile_edit_policy.sql',import.meta.url),'utf8'));
 assert.equal((await q('select claim_hash from swipe_santa.event')).rows[0].claim_hash,null);
 const actor=async(i,role='authenticated')=>{await db.exec('reset role; set role '+role);await q("select set_config('request.jwt.claim.sub',$1,false)",[i?uid(i):''])};
 const call=async(op,p={})=>(await q('select public.swipe_santa_v1($1,$2) as d',[op,JSON.stringify(p)])).rows[0].d;
@@ -86,6 +87,22 @@ for(const i of users){
  await call('profile',{...profile(i),team_id:i===3?teams[0].id:profile(i).team_id});
  assert.equal((await call('status')).match,null);
 }
+await actor(2); await assert.rejects(call('set_profile_edit_policy',{allow_profile_edits:false}),/Organizer/);
+await actor(1); assert.equal((await call('status')).allow_profile_edits,true);
+await assert.rejects(call('set_profile_edit_policy',{allow_profile_edits:'false'}),/Choose whether/);
+await call('set_profile_edit_policy',{allow_profile_edits:false});
+await actor(2); assert.equal((await call('status')).allow_profile_edits,false);
+await assert.rejects(call('profile',{...profile(2),likes:'Edit after save'}),/editing is turned off/);
+assert.equal((await call('status')).profile.likes,'Likes 2');
+await actor(1); await q('reset role'); await q('delete from swipe_santa.profiles where user_id=$1',[uid(9)]);
+await actor(9);
+await assert.rejects(call('profile',profile(9)),/Confirm your letter/);
+assert.equal((await call('status')).profile,null);
+await assert.rejects(call('profile',{...profile(9),confirm_read_only:'true'}),/Confirm your letter/);
+await call('profile',{...profile(9),confirm_read_only:true});
+await assert.rejects(call('profile',profile(9)),/editing is turned off/);
+await actor(1); await call('set_profile_edit_policy',{allow_profile_edits:true});
+await actor(2); await call('profile',profile(2));
 await actor(1);await assert.rejects(call('lock'),/more than half/);
 await actor(3);await call('profile',profile(3));
 await actor(1);
@@ -109,7 +126,7 @@ await actor(8);assert.equal((await call('status')).profile.interests,'Books, boo
 await call('profile',{...profile(8),interests:'Books, books, COFFEE, Coffee'});
 await call('profile',profile(8));
 await actor(1);
-await call('lock');await assert.rejects(call('set_interest_limit',{max_interests:1}),/locked/);await assert.rejects(call('rename_team',{team_id:teams[0].id,name:'Late rename'}),/locked/);await assert.rejects(call('delete_team',{team_id:teams[0].id}),/locked/);await assert.rejects(call('add_team',{name:'Late team'}),/locked/);await assert.rejects(call('profile',{name:'change'}),/closed/);await call('draw');await assert.rejects(call('draw'),/cannot/);await assert.rejects(call('assignments'),/sealed/);
+await call('lock');await assert.rejects(call('set_profile_edit_policy',{allow_profile_edits:false}),/locked/);await assert.rejects(call('set_interest_limit',{max_interests:1}),/locked/);await assert.rejects(call('rename_team',{team_id:teams[0].id,name:'Late rename'}),/locked/);await assert.rejects(call('delete_team',{team_id:teams[0].id}),/locked/);await assert.rejects(call('add_team',{name:'Late team'}),/locked/);await assert.rejects(call('profile',{name:'change'}),/closed/);await call('draw');await assert.rejects(call('draw'),/cannot/);await assert.rejects(call('assignments'),/sealed/);
 const hints=new Map();for(const i of users){
  await actor(i);const s=await call('status');
  assert.equal(s.profile.name,'Member '+i);
