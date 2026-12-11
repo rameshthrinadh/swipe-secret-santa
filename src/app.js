@@ -4,7 +4,8 @@ import { url, key, companyDomain } from './config.js';
 import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 
-const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',storage:sessionStorage,detectSessionInUrl:true}}) : null;
+// Let Supabase use browser storage so sign-in survives closing a tab.
+const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
 const el = id => document.getElementById(id);
 const panel=el('app'), notice=el('notice'), hero=document.querySelector('.hero');
 const { tone, shake, reduce } = setupPlayground();
