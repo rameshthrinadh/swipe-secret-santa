@@ -5,7 +5,7 @@ import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv } from './roster-export.js';
 import { summaryMarkup } from './gift-summary.js';
-import { swapPreview, compatibleSwaps } from './recipient-swap.js';
+import { swapPreview, swapComparisonMarkup, compatibleSwaps } from './recipient-swap.js';
 
 // Let Supabase use browser storage so sign-in survives closing a tab.
 const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
@@ -366,7 +366,7 @@ function renderOrganizer(d){
    if(twoDates&&d.phase==='drawn'){
     if(assignmentVersion)h+='<div class="sealedNote"><strong>Reshuffle the draw</strong><p>'+(pendingWithoutTeam?'Set teams for '+pendingWithoutTeam+' pending teammate'+(pendingWithoutTeam===1?'':'s')+' in Teammates first.':d.clues_visible?'Replaces the current pairings and updates the clues gifters already see. Tell the team before reshuffling.':'Creates a new cross-team draw and includes pending teammates with a team.')+'</p><button type="button" class="quiet" id="reshuffleDraw"'+(pendingWithoutTeam?' disabled':'')+'>Reshuffle assignments</button></div>';
     const opts='<option value="">Choose a gifter</option>'+assignments.map(x=>'<option value="'+safe(x.giver_id)+'">'+safe(x.giver)+' → '+safe(x.recipient)+'</option>').join('');
-    h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First gifter<select name="first_giver" required>'+opts+'</select></label><label>Second gifter<select name="second_giver" required disabled><option value="">Choose a compatible gifter</option></select></label><small class="muted">The second list only shows swaps that keep both pairings across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><p id="swapPreview" aria-live="polite"></p><p id="swapStatus" role="status">'+safe(swapFeedback)+'</p><div><button class="button primary" id="confirmSwap" aria-disabled="true">Swap recipients</button></div></form>';
+    h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First gifter<select name="first_giver" required>'+opts+'</select></label><label>Second gifter<select name="second_giver" required disabled><option value="">Choose a compatible gifter</option></select></label><small class="muted">The second list only shows swaps that keep both pairings across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><div id="swapPreview" aria-live="polite" aria-atomic="true"></div><p id="swapStatus" role="status">'+safe(swapFeedback)+'</p><div><button class="button primary" id="confirmSwap" aria-disabled="true" disabled>Confirm swap</button></div></form>';
    }
    h+='<div class="tableScroll"><table><caption class="srOnly">Gift assignments</caption><thead><tr><th scope="col">Gifter</th><th scope="col">Recipient</th></tr></thead><tbody>'+assignments.map(pair=>'<tr><th scope="row">'+safe(pair.giver)+'</th><td>'+safe(pair.recipient)+'</td></tr>').join('')+'</tbody></table></div>';
   }
@@ -399,8 +399,11 @@ function renderOrganizer(d){
   const paintSwap=()=>{
    const first=assignments?.find(x=>x.giver_id===firstSelect.value),second=assignments?.find(x=>x.giver_id===secondSelect.value);
    const preview=swapPreview(first,second);
-   el('confirmSwap').setAttribute('aria-disabled',String(!preview));
-   el('swapPreview').textContent=preview||(!first?'Pick the first gifter to see valid swaps.':secondSelect.disabled?'No valid cross-team swaps for this gifter.':'Pick a second gifter to preview the new pairings.');
+   const confirmButton=el('confirmSwap'),container=el('swapPreview');
+   confirmButton.disabled=!preview;
+   confirmButton.setAttribute('aria-disabled',String(!preview));
+   if(preview)container.innerHTML=swapComparisonMarkup(first,second);
+   else container.textContent=!first?'Pick the first gifter to see valid swaps.':secondSelect.disabled?'No valid cross-team swaps for this gifter.':'Pick a second gifter to see what will change.';
   };
   firstSelect.addEventListener('change',()=>{
    adminDirty=true;swapFeedback='';el('swapStatus').textContent='';
