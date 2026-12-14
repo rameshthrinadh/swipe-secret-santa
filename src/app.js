@@ -301,6 +301,7 @@ function renderOrganizer(d){
   if(d.phase==='setup')h+=teams.length<2?btn('goTeams','Add teams'):btn('goSettings','Set up the exchange');
   if(d.phase==='signup')h+=btn('lock','Lock signups');
   if(['signup','locked'].includes(d.phase))h+=btn('draw','Run assignment draw');
+  if(d.phase==='locked')h+=btn('goSettings','Set reveal dates');
   if(d.phase==='drawn')h+=btn('goSettings','Set reveal dates')+btn('goAssignments','Manage assignments');
   if(d.phase==='revealed')h+=btn('goAssignments','View assignments');
   h+='</div>';
@@ -358,9 +359,9 @@ function renderOrganizer(d){
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
   if(['poem','summary'].includes(d.clue_style))h+='<form id="clueStyleForm" class="form organizerForm"><label>What gifters see before reveal<select name="clue_style" required><option value="poem"'+(d.clue_style==='poem'?' selected':'')+'>Poem</option><option value="summary"'+(d.clue_style==='summary'?' selected':'')+'>Gift summary</option></select></label><small class="muted">Choose a short poem or a list of interests and gift ideas. Names stay hidden until the reveal. You can switch formats after the draw.</small><div><button class="button primary">Save clue format</button></div></form><hr>';
-  if(twoDates&&d.phase==='drawn')h+='<form id="revealForm" class="form organizerForm"><label>Show anonymous gift clues (IST)<input type="datetime-local" name="clues_at" required value="'+safe(localDate(d.clues_at))+'"'+(d.clues_visible?' disabled':'')+'></label><label>Reveal recipient names (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Clues come first. Names and full details unlock later. A release time can’t be taken back after it opens.</small><div><button class="button primary">Save reveal schedule</button></div></form><hr>';
+  if(twoDates&&['locked','drawn'].includes(d.phase))h+='<form id="revealForm" class="form organizerForm"><label>Show anonymous gift clues (IST)<input type="datetime-local" name="clues_at" required value="'+safe(localDate(d.clues_at))+'"'+(d.clues_visible?' disabled':'')+'></label><label>Reveal recipient names (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Clues come first. Names and full details unlock later. Nothing is released before the draw, and a release time locks once it opens.</small><div><button class="button primary">Save reveal schedule</button></div></form><hr>';
   else if(d.phase==='revealed')h+='<p>Names revealed '+safe(date(d.reveal_at))+'.</p>';
-  else h+='<p>Run the assignment draw before setting both reveal dates.</p>';
+  else h+='<p>Lock signups to set both reveal dates.</p>';
   if(d.phase==='setup'||d.phase==='signup')h+='<p>Set the budget and dates. No one likes a mystery deadline.</p><form id="configure" class="form organizerForm"><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="'+safe(d.budget)+'"></label><label>Signup cutoff (IST)<input type="datetime-local" name="signup_at" required value="'+safe(localDate(d.signup_at))+'"></label><label>Gift exchange (IST)<input type="datetime-local" name="exchange_at" required value="'+safe(localDate(d.exchange_at))+'"></label><div><button class="button primary">'+(d.phase==='setup'?'Open signups':'Save settings')+'</button></div></form>';
   if(d.phase==='setup'||d.phase==='signup')h+='<hr><form id="interestLimitForm" class="form organizerForm"><label>Maximum interests per teammate<input type="number" inputmode="numeric" name="max_interests" min="1" max="150" step="1" placeholder="No limit" value="'+safe(d.max_interests??'')+'"></label><small class="muted">Leave blank for no limit. Counts chips and typed interests together. Existing cards stay saved.</small><div><button class="button primary">Save interest limit</button></div></form>';
   else h+='<p>Signup settings are locked now that signups have closed.</p>'+summary+'<p>Maximum interests: '+safe(d.max_interests??'No limit')+'</p>';
@@ -444,7 +445,7 @@ function renderOrganizer(d){
  submit('configure',p=>{try{change('configure',{...p,signup_at:indianIso(p.signup_at),exchange_at:indianIso(p.exchange_at)},'Settings saved.')}catch{note('Enter valid dates and times.',true)}});
  for(const [id,question,done] of [
   ['lock','Lock the list? No more signups or gift card edits.','Signups locked.'],
-  ['draw','Run the draw now? This closes signups and assigns one person from another team to each gifter. Nothing is visible to gifters until you set the reveal dates.','Draw complete. Set the two reveal dates in Settings.']
+  ['draw','Run the draw now? This closes signups and assigns one person from another team to each gifter. If reveal dates are already scheduled, those times still apply.','Draw complete. Check the reveal dates in Settings.']
  ])click(id,()=>{if(el(id)?.getAttribute('aria-disabled')!=='true'&&window.confirm(question))change(id,{},done)});
  click('refreshRoster',()=>refresh(true));
  click('exportRoster',()=>{

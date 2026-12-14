@@ -463,4 +463,27 @@ await assert.rejects(call('swap_recipients',draftSwap(a,b,true)),/before names/)
 await assert.rejects(call('edit_teammate',profileEdit),/locked/);
 console.log('PASS: independent draw and reveals, private gender edits, safe swaps, and final name reveal.');
 
+await q('reset role');
+await q('delete from swipe_santa.matches');
+await q("update swipe_santa.event set phase='locked', clues_at=null,reveal_at=null");
+const lockedSchedule=await readFile(new URL('./locked_reveal_schedule.sql',import.meta.url),'utf8');
+await db.exec(lockedSchedule);
+await db.exec(lockedSchedule);
+await actor(2);
+await assert.rejects(call('set_reveal_schedule',twoSchedules),/Organizer/);
+await actor(1);
+const scheduled=await call('set_reveal_schedule',twoSchedules);
+assert.equal(scheduled.phase,'locked');
+assert.equal(Date.parse(scheduled.clues_at),Date.parse(twoSchedules.clues_at));
+assert.equal(Date.parse(scheduled.reveal_at),Date.parse(twoSchedules.reveal_at));
+assert.equal(scheduled.match,null);
+await q('reset role');
+await q('update swipe_santa.event set clues_at=$1,reveal_at=$2',[alreadyReleased,alreadyReleased]);
+await actor(1);
+assert.equal((await call('status')).clues_visible,false);
+await assert.rejects(call('draw'),/scheduled clue time has passed/);
+await call('set_reveal_schedule',twoSchedules);
+assert.equal((await call('draw')).clues_visible,false);
+assert.equal(Date.parse((await call('status')).reveal_at),Date.parse(twoSchedules.reveal_at));
+console.log('PASS: organizers can schedule while locked; dates never reveal before the draw.');
 await db.close();
