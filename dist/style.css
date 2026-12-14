@@ -149,34 +149,58 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 .swapComparison{border:1px solid rgba(248,230,186,.3);border-radius:1rem;padding:1rem;margin:.35rem 0;background:rgba(12,28,43,.7)}.swapComparison h4{margin:0 0 .7rem}.swapComparison table{min-width:0;width:100%;table-layout:fixed}.swapComparison th,.swapComparison td{white-space:normal;overflow-wrap:anywhere;padding:.55rem .6rem}.swapComparison .swapNew{background:rgba(245,204,120,.12);color:#ffe0a1;font-weight:700}.swapComparison p{margin:.6rem 0 0}
 
-/* The mystery-match animation is decorative, never a gate on the dialog. */
-.mysteryIntro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,#12283bee 0%,#12283bd0 45%,#12283b66 100%);animation:mystery-stage 1500ms ease both}
-.mysteryEnvelope{position:relative;width:150px;height:98px;perspective:600px;animation:mystery-arrive 610ms cubic-bezier(.19,.76,.22,1) both}
+
+/* The flight follows a couple of uneven gusts; it ends on a real, keyboard-accessible seal. */
+.mysteryIntro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 42%,#182c40 0%,#101d30 58%,#081525 100%);animation:mystery-scene-in 240ms ease both;color:#ffecd0}
+.mysteryLanding{position:relative;width:clamp(165px,31vw,224px);aspect-ratio:1.55;z-index:2;perspective:850px;animation:mystery-windflight 1.78s linear both}
+.mysteryTilter{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform 180ms ease-out}
 .mysteryEnvelopeBack,.mysteryEnvelopeFront,.mysteryFlap{position:absolute;inset:0;border-radius:8px}
-.mysteryEnvelopeBack{background:#c85142;box-shadow:0 8px 26px #081725b0;z-index:1}
-.mysteryEnvelopeFront{background:linear-gradient(150deg,#d95e4d,#a93836);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);z-index:4}
-.mysteryFlap{background:#e4795b;clip-path:polygon(0 0,100% 0,50% 58%);transform-origin:50% 0;animation:mystery-flap 340ms 565ms ease-in-out forwards;z-index:5;backface-visibility:hidden}
-.mysterySeal{position:absolute;left:50%;top:54%;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#efbb64;color:#81372e;transform:translate(-50%,-50%);z-index:6;animation:mystery-seal 245ms 530ms ease-in forwards}
-.mysterySlip{position:absolute;left:11%;right:11%;top:7px;height:76px;padding:8px 14px;display:grid;justify-items:center;align-content:start;gap:6px;border-radius:6px;background:#fff0cf;color:#b54d45;box-shadow:0 0 0 1px #96663744;z-index:3;animation:mystery-slip 430ms 695ms cubic-bezier(.17,.76,.2,1) both}
-.mysterySlip b{font-size:1.4rem;line-height:1}
-.mysterySlip i{display:block;width:83%;height:2px;border-radius:1px;background:#ac726b66}
-.mysterySlip i:last-child{width:55%}
-.mysteryPoppers{position:absolute;top:18%;left:50%;z-index:7}
-.mysteryConfetti{position:absolute;width:7px;height:10px;border-radius:2px;background:#edbc65;opacity:0;animation:mystery-confetti 450ms calc(815ms + var(--delay)) ease-out both}
-.mysteryConfetti:nth-child(4n+2){background:#ef826d}.mysteryConfetti:nth-child(4n+3){background:#7be0c0}.mysteryConfetti:nth-child(4n+4){background:#fff4d7;border-radius:50%}
-@keyframes mystery-stage{0%{opacity:0}15%,63%{opacity:1}100%{opacity:0}}
-@keyframes mystery-arrive{0%{transform:translate(clamp(145px,48vw,640px),clamp(-360px,-43vh,-150px)) rotate(34deg) scale(.54);opacity:0}18%{opacity:1}75%{transform:translate(-12px,9px) rotate(-5deg) scale(1.02)}100%{transform:translate(0,0) rotate(0) scale(1);opacity:1}}
-@keyframes mystery-flap{0%{transform:rotateX(0)}100%{transform:rotateX(-165deg)}}
-@keyframes mystery-seal{0%{opacity:1}100%{transform:translate(-50%,-74%) rotate(18deg) scale(.65);opacity:0}}
-@keyframes mystery-slip{0%{transform:translateY(10px)}74%{transform:translateY(-54px)}100%{transform:translateY(-49px)}}
-@keyframes mystery-confetti{0%{transform:translate(0,0) rotate(0);opacity:0}12%,60%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--spin));opacity:0}}
-/* Fade in the actual card and stagger its headings/lines as the paper arrives.
-   These classes are removed when the introduction ends or the dialog closes. */
-.mysteryOpening #app>.letterPaper,.mysteryOpening #app>.sealedNote,.mysteryOpening #app>.gift{animation:mystery-card-in 360ms 900ms ease both}
-.mysteryOpening #app>.letterPaper>*{animation:mystery-text-in 280ms 975ms ease both}
-.mysteryOpening #app>.letterPaper>*:nth-child(2){animation-delay:1030ms}
-.mysteryOpening #app>.letterPaper>*:nth-child(3){animation-delay:1085ms}
-.mysteryOpening #app>.letterPaper>*:nth-child(n+4){animation-delay:1150ms}
+.mysteryEnvelopeBack{background:#c8a276;box-shadow:0 14px 24px #050f1b88,0 2px 5px #050f1bba;z-index:1}
+.mysteryEnvelopeFront{background:linear-gradient(145deg,#f2dbb7,#debb91 76%,#ca9d70);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);z-index:4}
+.mysteryFlap{background:linear-gradient(168deg,#ffeac8,#dbb58c);clip-path:polygon(0 0,100% 0,50% 58%);transform-origin:50% 0;z-index:5;backface-visibility:hidden}
+.mysterySeal{position:absolute;left:50%;top:53%;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid #aa3e47;background:radial-gradient(circle at 35% 27%,#bc5156,#8d2a39 65%,#6e202c);box-shadow:inset 0 0 0 3px #9d4555,0 2px 4px #67302396;color:#f6c8a3;font-size:1.35rem;transform:translate(-50%,-50%);z-index:7;cursor:pointer}
+.mysterySeal:disabled{opacity:1;cursor:default}
+.landed:not(.unsealing) .mysterySeal:hover,.landed .mysterySeal:focus-visible{outline:2px solid #ffd98b;outline-offset:4px}
+.mysteryPostmark{position:absolute;bottom:12%;right:10%;font:700 .46rem/1.05 system-ui;letter-spacing:.13em;color:#905947;border:1px dashed #9c6959;border-radius:50%;padding:6px;transform:rotate(-13deg);z-index:5}
+.mysterySlip{position:absolute;left:10%;right:10%;top:7%;height:80%;padding:9% 10%;display:grid;justify-items:center;align-content:start;gap:8px;border-radius:4px;background:linear-gradient(105deg,#fbefd5,#fff7e7 55%,#f0dcc3);color:#985746;box-shadow:0 0 0 1px #96663744;z-index:3}
+.mysterySlip span{font:italic 600 clamp(.8rem,2.6vw,1.12rem) Georgia,serif;white-space:nowrap}
+.mysterySlip i{display:block;width:83%;height:2px;border-radius:1px;background:#ac726b66}.mysterySlip i:last-child{width:55%}
+.mysteryHint{margin:1.75rem 1rem .55rem;text-align:center;font-size:.94rem;letter-spacing:.015em}
+.mysterySkip{margin-top:0;color:#e2d5c7;text-underline-offset:3px}
+.mysteryGust{position:absolute;inset:0;z-index:1;pointer-events:none}
+.mysteryGust i{position:absolute;top:24%;right:-16%;width:min(52vw,600px);height:13%;border-top:1px solid #e6f6ff3c;border-radius:48%;transform:rotate(-20deg);opacity:0;animation:mystery-air 1.42s 110ms ease-out both}
+.mysteryGust i:nth-child(2){top:33%;width:min(33vw,360px);animation-delay:240ms}
+.mysteryGust i:nth-child(3){top:42%;width:min(24vw,250px);animation-delay:400ms}
+.mysteryPoppers{position:absolute;top:24%;left:50%;z-index:8;pointer-events:none}
+.mysteryConfetti{position:absolute;width:6px;height:10px;border-radius:2px;opacity:0;background:#eebc66}
+.mysteryConfetti:nth-child(4n+2){background:#e38273}.mysteryConfetti:nth-child(4n+3){background:#83ceb9}.mysteryConfetti:nth-child(4n+4){background:#fff4d7;border-radius:50%}
+.mysteryOpening #app{visibility:hidden}.mysteryReading #app{visibility:visible}
+.mysteryIntro.unsealing{animation:mystery-fade-away 1.36s ease both}
+.unsealing .mysteryFlap{animation:mystery-flap .57s .09s ease forwards}
+.unsealing .mysterySeal{animation:mystery-seal .29s ease forwards}
+.unsealing .mysterySlip{animation:mystery-slip .68s .33s cubic-bezier(.19,.75,.28,1) both}
+.unsealing .mysteryConfetti{animation:mystery-confetti .55s calc(430ms + var(--delay)) ease-out both}
+.mysteryReading #app>.letterPaper,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:mystery-card-in .42s .78s ease both}
+.mysteryReading #app>.letterPaper>*{animation:mystery-text-in .34s .85s ease both}
+.mysteryReading #app>.letterPaper>*:nth-child(2){animation-delay:.93s}
+.mysteryReading #app>.letterPaper>*:nth-child(3){animation-delay:1s}
+.mysteryReading #app>.letterPaper>*:nth-child(n+4){animation-delay:1.08s}
+@keyframes mystery-scene-in{from{opacity:0}to{opacity:1}}
+@keyframes mystery-fade-away{0%,42%{opacity:1}100%{opacity:0}}
+@keyframes mystery-windflight{
+ 0%{opacity:0;transform:translate3d(56vw,-49vh,0) rotate(35deg) rotateY(55deg) scale(.38);animation-timing-function:cubic-bezier(.24,.05,.52,1)}
+ 17%{opacity:1;transform:translate3d(33vw,-29vh,0) rotate(22deg) rotateY(-16deg) scale(.58);animation-timing-function:ease-in-out}
+ 35%{transform:translate3d(16vw,-33vh,0) rotate(-17deg) rotateX(22deg) scale(.68);animation-timing-function:cubic-bezier(.4,0,.73,.75)}
+ 57%{transform:translate3d(-12vw,-12vh,0) rotate(-29deg) rotateY(15deg) scale(.92);animation-timing-function:ease-out}
+ 73%{transform:translate3d(-7vw,2vh,0) rotate(10deg) rotateX(-11deg) scale(1.02);animation-timing-function:ease-in-out}
+ 88%{transform:translate3d(7px,-5px,0) rotate(-4deg) scale(1);animation-timing-function:ease-out}
+ 100%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes mystery-air{0%{opacity:0;transform:translateX(12vw) rotate(-20deg)}22%{opacity:1}100%{opacity:0;transform:translate(-78vw,27vh) rotate(-14deg)}}
+@keyframes mystery-flap{from{transform:rotateX(0)}to{transform:rotateX(-172deg)}}
+@keyframes mystery-seal{from{opacity:1}to{transform:translate(-50%,-74%) rotate(17deg) scale(.63);opacity:0}}
+@keyframes mystery-slip{0%{transform:translateY(12px)}73%{transform:translateY(-65%)}100%{transform:translateY(-61%)}}
+@keyframes mystery-confetti{0%{transform:translate(0,0) rotate(0);opacity:0}15%,55%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--spin));opacity:0}}
 @keyframes mystery-card-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mystery-text-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.mysteryIntro{display:none}.mysteryOpening #app>.letterPaper,.mysteryOpening #app>.letterPaper>*,.mysteryOpening #app>.sealedNote,.mysteryOpening #app>.gift{animation:none}}
+@media(prefers-reduced-motion:reduce){.mysteryIntro{display:none}.mysteryOpening #app{visibility:visible}.mysteryReading #app>.letterPaper,.mysteryReading #app>.letterPaper>*,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:none}}
