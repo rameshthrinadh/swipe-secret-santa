@@ -162,9 +162,6 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .mysterySeal:disabled{opacity:1;cursor:default}
 .landed:not(.unsealing) .mysterySeal:hover,.landed .mysterySeal:focus-visible{outline:2px solid #ffd98b;outline-offset:4px}
 .mysteryPostmark{position:absolute;bottom:12%;right:10%;font:700 .46rem/1.05 system-ui;letter-spacing:.13em;color:#905947;border:1px dashed #9c6959;border-radius:50%;padding:6px;transform:rotate(-13deg);z-index:5}
-.mysterySlip{position:absolute;left:10%;right:10%;top:7%;height:80%;padding:9% 10%;display:grid;justify-items:center;align-content:start;gap:8px;border-radius:4px;background:linear-gradient(105deg,#fbefd5,#fff7e7 55%,#f0dcc3);color:#985746;box-shadow:0 0 0 1px #96663744;z-index:3}
-.mysterySlip span{font:italic 600 clamp(.8rem,2.6vw,1.12rem) Georgia,serif;white-space:nowrap}
-.mysterySlip i{display:block;width:83%;height:2px;border-radius:1px;background:#ac726b66}.mysterySlip i:last-child{width:55%}
 .mysteryHint{margin:1.75rem 1rem .55rem;text-align:center;font-size:.94rem;letter-spacing:.015em}
 .mysterySkip{margin-top:0;color:#e2d5c7;text-underline-offset:3px}
 .mysteryGust{position:absolute;inset:0;z-index:1;pointer-events:none}
@@ -178,9 +175,8 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .mysteryIntro.unsealing{animation:mystery-fade-away 1.36s ease both}
 .unsealing .mysteryFlap{animation:mystery-flap .57s .09s ease forwards}
 .unsealing .mysterySeal{animation:mystery-seal .29s ease forwards}
-.unsealing .mysterySlip{animation:mystery-slip .68s .33s cubic-bezier(.19,.75,.28,1) both}
 .unsealing .mysteryConfetti{animation:mystery-confetti .55s calc(430ms + var(--delay)) ease-out both}
-.mysteryReading #app>.letterPaper,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:mystery-card-in .42s .78s ease both}
+.mysteryReading #app>.letterPaper,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:mystery-card-in .42s .60s ease both}
 .mysteryReading #app>.letterPaper>*{animation:mystery-text-in .34s .85s ease both}
 .mysteryReading #app>.letterPaper>*:nth-child(2){animation-delay:.93s}
 .mysteryReading #app>.letterPaper>*:nth-child(3){animation-delay:1s}
@@ -194,7 +190,6 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @keyframes mystery-air{0%{opacity:0;transform:translateX(12vw) rotate(-20deg)}22%{opacity:1}100%{opacity:0;transform:translate(-78vw,27vh) rotate(-14deg)}}
 @keyframes mystery-flap{from{transform:rotateX(0)}to{transform:rotateX(-172deg)}}
 @keyframes mystery-seal{from{opacity:1}to{transform:translate(-50%,-74%) rotate(17deg) scale(.63);opacity:0}}
-@keyframes mystery-slip{0%{transform:translateY(12px)}73%{transform:translateY(-65%)}100%{transform:translateY(-61%)}}
 @keyframes mystery-confetti{0%{transform:translate(0,0) rotate(0);opacity:0}15%,55%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--spin));opacity:0}}
 @keyframes mystery-card-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mystery-text-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -207,21 +202,17 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .mysteryHint{font-weight:600;text-shadow:0 2px 6px #071522,0 0 12px #071522}
 .mysterySkip{background:#102033bb}
 
-/* Break the wax in two and unfold the parchment. */
+/* Open the sealed envelope, then reveal the real card without a placeholder. */
 .mysterySeal span{position:relative;z-index:2;pointer-events:none}
-.mysterySlip{display:block;padding:0;box-shadow:none;background:none;perspective:760px}
-.mysteryParchment{height:100%;padding:7% 10%;display:grid;justify-items:center;align-content:start;gap:8px;transform-origin:50% 0;border-radius:5px;color:#985746;background:linear-gradient(180deg,#fff4de 0%,#f4dfba 49%,#d6b994 50%,#faebce 51%,#f3dfbf 100%);box-shadow:0 7px 18px #29180634,0 0 0 1px #96663755}
-.mysteryParchment span{font-size:clamp(1rem,4vw,2rem)}
-.mysteryParchment small{font:italic 600 .86rem Georgia,serif}
 .unsealing .mysterySeal{animation:none;background:transparent;border-color:transparent;box-shadow:none}
 .unsealing .mysterySeal span{animation:mystery-stamp-vanish .20s ease both}
 .unsealing .mysterySeal::before,.unsealing .mysterySeal::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #aa3e47;background:radial-gradient(circle at 35% 27%,#bc5156,#8d2a39 65%,#6e202c);box-shadow:inset 0 0 0 3px #9d4555}
 .unsealing .mysterySeal::before{clip-path:polygon(0 0,57% 0,44% 35%,56% 53%,42% 73%,47% 100%,0 100%);animation:mystery-wax-left .56s ease-in both}
 .unsealing .mysterySeal::after{clip-path:polygon(57% 0,100% 0,100% 100%,47% 100%,42% 73%,56% 53%,44% 35%);animation:mystery-wax-right .56s ease-in both}
 .unsealing .mysteryFlap{animation:mystery-flap .61s .09s ease forwards}
-.unsealing .mysterySlip{animation:mystery-slip .77s .24s cubic-bezier(.19,.75,.28,1) both}
-.unsealing .mysteryParchment{animation:mystery-unfold .68s .37s cubic-bezier(.17,.72,.26,1) both}
 @keyframes mystery-stamp-vanish{to{opacity:0}}
 @keyframes mystery-wax-left{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(-32px,33px) rotate(-52deg) scale(.7)}}
 @keyframes mystery-wax-right{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(31px,28px) rotate(47deg) scale(.7)}}
-@keyframes mystery-unfold{0%{transform:rotateX(-58deg) scaleY(.50)}72%{transform:rotateX(8deg) scaleY(1.025)}100%{transform:rotateX(0) scaleY(1)}}
+
+.unsealing .mysteryTilter{animation:mystery-handoff .40s .52s ease-in both}
+@keyframes mystery-handoff{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(9px) scale(.94)}}

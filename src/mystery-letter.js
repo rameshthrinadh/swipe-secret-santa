@@ -35,7 +35,7 @@ export function animateMysteryLetter(dialog,reduced=false){
  stage.setAttribute('aria-label','A letter from the North Pole');
  stage.innerHTML='<div class="mysteryGust" aria-hidden="true"><i></i><i></i><i></i></div>'
   +'<div class="mysteryLanding"><div class="mysteryTilter"><div class="mysteryEnvelopeBack"></div>'
-  +'<div class="mysteryFlap"></div><div class="mysterySlip" aria-hidden="true"><div class="mysteryParchment"><span>North Pole Post</span><i></i><i></i><small>Special delivery</small></div></div>'
+  +'<div class="mysteryFlap"></div>'
   +'<div class="mysteryEnvelopeFront"></div><span class="mysteryPostmark" aria-hidden="true">NORTH<br>POLE</span>'
   +'<button type="button" class="mysterySeal" aria-label="Break the wax seal and open your letter" disabled><span aria-hidden="true">❄</span></button>'
   +'<span class="mysteryPoppers" aria-hidden="true">'+flakes+'</span></div></div>'

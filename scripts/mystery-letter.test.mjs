@@ -27,7 +27,7 @@ const frameSet=driftFrames(1280,800);
 assert.equal(frameSet.length,81);
 assert.equal(frameSet[0].opacity,0);
 assert.match(frameSet[0].transform,/scale\(0\.520\)/);
-assert.match(root.innerHTML,/mysteryParchment/);
+assert(!/mysterySlip|mysteryParchment|Special delivery<\/small>/.test(root.innerHTML));
 assert.equal(frameSet.at(-1).opacity,1);
 assert.match(frameSet.at(-1).transform,/translate3d\(0\.00px,0\.00px,0\) .* scale\(1\.000\)/);
 const coords=frameSet.map(f=>f.transform.match(/translate3d\(([-\d.]+)px,([-\d.]+)px/).slice(1,3).map(Number));
@@ -40,7 +40,7 @@ for(let i=1;i<coords.length;i++){
 }
 console.log('PASS: continuous drift begins off the upper right and settles smoothly.');
 
-console.log('PASS: the compact envelope preserves the parchment unfold.');
+console.log('PASS: the compact envelope has no decorative inner card.');
 
 const styles=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
 assert(styles.includes('#mailDialog.mysteryOpening:not(.mysteryReading)::backdrop{background:transparent;backdrop-filter:none}'));
