@@ -26,8 +26,7 @@ console.log('PASS: wind-driven mystery letter waits for the seal, opens on deman
 const frameSet=driftFrames(1280,800);
 assert.equal(frameSet.length,81);
 assert.equal(frameSet[0].opacity,0);
-assert.match(frameSet[0].transform,/scale\(0\.210\)/);
-assert.equal(root.style.values['--mystery-card-width'],'612px');
+assert.match(frameSet[0].transform,/scale\(0\.520\)/);
 assert.match(root.innerHTML,/mysteryParchment/);
 assert.equal(frameSet.at(-1).opacity,1);
 assert.match(frameSet.at(-1).transform,/translate3d\(0\.00px,0\.00px,0\) .* scale\(1\.000\)/);
@@ -41,4 +40,10 @@ for(let i=1;i<coords.length;i++){
 }
 console.log('PASS: continuous drift begins off the upper right and settles smoothly.');
 
-console.log('PASS: the envelope grows from a small entry to the actual card width and contains unfolding paper.');
+console.log('PASS: the compact envelope preserves the parchment unfold.');
+
+const styles=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+assert(styles.includes('#mailDialog.mysteryOpening:not(.mysteryReading)::backdrop{background:transparent;backdrop-filter:none}'));
+assert(styles.includes('width:clamp(165px,31vw,224px);aspect-ratio:1.55'));
+assert(styles.includes('background:#0b1620b9;backdrop-filter:blur(5px)'));
+console.log('PASS: the snowy scene stays visible in flight and the opened card gets the regular backdrop.');

@@ -119,7 +119,6 @@ function savedGiftCard(profile){
  return '<article class="letterPaper savedGiftCard" aria-labelledby="savedGiftTitle" id="savedGiftTitle" tabindex="-1">'+letterHeading('SENT & SEALED')+'<p>My name is <strong>'+safe(profile.name)+'</strong>.</p><section><h4>A few things I love</h4><p>'+safe(profile.interests)+'</p></section><section><h4>If you’re looking for gift ideas</h4><p>'+safe(profile.likes)+'</p></section><section><h4>One little thing to skip</h4><p>'+safe(profile.avoid||'Nothing comes to mind!')+'</p></section><p class="letterSignoff">Happy gifting,<br><strong>'+safe(profile.name)+'</strong></p></article>';
 }
 function render(){
- mail.classList.toggle('mysteryMatchMode',mailMode==='recipient');
  mail.classList.remove('letterMode');
  el('exchangeHeading').textContent=mailMode==='recipient'?'My Mystery Match':'My Letter to Santa';
  el('phaseHelp').textContent=mailMode==='recipient'?'Your Secret Santa assignment.':'A little mystery for Swipe teammates.';

@@ -152,7 +152,7 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 /* Keep the snowy village in view during the flight and while reading. */
 .mysteryIntro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 51%,#0e1e3290 0%,#0e1e3230 34%,transparent 66%);animation:mystery-scene-in 240ms ease both;color:#ffecd0}
-.mysteryLanding{position:relative;width:min(var(--mystery-card-width,735px),calc(100vw - 28px));height:clamp(148px,46dvh,322px);z-index:2;transition:width .28s ease;perspective:850px;animation:mystery-windflight 2.16s cubic-bezier(.15,.54,.21,1) both}.mysteryLanding.mysteryCustomFlight{animation:none}
+.mysteryLanding{position:relative;width:clamp(165px,31vw,224px);aspect-ratio:1.55;z-index:2;perspective:850px;animation:mystery-windflight 2.16s cubic-bezier(.15,.54,.21,1) both}.mysteryLanding.mysteryCustomFlight{animation:none}
 .mysteryTilter{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform 180ms ease-out}
 .mysteryEnvelopeBack,.mysteryEnvelopeFront,.mysteryFlap{position:absolute;inset:0;border-radius:8px}
 .mysteryEnvelopeBack{background:#c8a276;box-shadow:0 14px 24px #050f1b88,0 2px 5px #050f1bba;z-index:1}
@@ -188,7 +188,7 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @keyframes mystery-scene-in{from{opacity:0}to{opacity:1}}
 @keyframes mystery-fade-away{0%,42%{opacity:1}100%{opacity:0}}
 @keyframes mystery-windflight{
- from{opacity:0;transform:translate3d(53vw,-49vh,0) rotate(28deg) rotateY(25deg) scale(.21)}
+ from{opacity:0;transform:translate3d(53vw,-49vh,0) rotate(28deg) rotateY(25deg) scale(.52)}
  to{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
 }
 @keyframes mystery-air{0%{opacity:0;transform:translateX(12vw) rotate(-20deg)}22%{opacity:1}100%{opacity:0;transform:translate(-78vw,27vh) rotate(-14deg)}}
@@ -200,15 +200,14 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @keyframes mystery-text-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.mysteryIntro{display:none}.mysteryOpening #app{visibility:visible}.mysteryReading #app>.letterPaper,.mysteryReading #app>.letterPaper>*,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:none}}
 
-#mailDialog.mysteryMatchMode::backdrop{background:#08182950;backdrop-filter:none}
-#mailDialog.mysteryOpening::backdrop{background:transparent;backdrop-filter:none}
+#mailDialog::backdrop{transition:background-color .4s ease,backdrop-filter .4s ease}
+#mailDialog.mysteryOpening:not(.mysteryReading)::backdrop{background:transparent;backdrop-filter:none}
 #mailDialog.mysteryOpening:not(.mysteryReading){background:transparent;border-color:transparent;box-shadow:none}
 #mailDialog.mysteryOpening:not(.mysteryReading)>:not(.mysteryIntro){opacity:0}
 .mysteryHint{font-weight:600;text-shadow:0 2px 6px #071522,0 0 12px #071522}
 .mysterySkip{background:#102033bb}
 
-/* A full-sized envelope starts at a fifth of its width, then opens in two beats. */
-.mysterySeal{width:56px;height:56px;font-size:1.58rem}
+/* Break the wax in two and unfold the parchment. */
 .mysterySeal span{position:relative;z-index:2;pointer-events:none}
 .mysterySlip{display:block;padding:0;box-shadow:none;background:none;perspective:760px}
 .mysteryParchment{height:100%;padding:7% 10%;display:grid;justify-items:center;align-content:start;gap:8px;transform-origin:50% 0;border-radius:5px;color:#985746;background:linear-gradient(180deg,#fff4de 0%,#f4dfba 49%,#d6b994 50%,#faebce 51%,#f3dfbf 100%);box-shadow:0 7px 18px #29180634,0 0 0 1px #96663755}
