@@ -243,7 +243,7 @@ tabs.forEach((button,index)=>{
 function rosterRows(people,filter,status='all'){
  const visible=filterRoster(people,filter,status);
  return visible.length?visible.map(person=>{
-  const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd></dl></details>':'<span class="muted">Not yet saved</span>';
+  const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd>'+(person.gift_poem?'<dt>Clue poem</dt><dd>'+safe(person.gift_poem).replaceAll('\n','<br>')+'</dd>':'')+'</dl></details>':'<span class="muted">Not yet saved</span>';
   return '<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+'</td><td><span class="rosterStatus '+(person.saved?'saved':'pending')+'">'+(person.saved?'Saved':'Pending')+'</span></td><td>'+card+'</td><td>'+safe(date(person.joined_at))+'</td></tr>';
  }).join(''):'<tr><td colspan="6">'+(people.length?'No teammates match those filters.':'No sign-ins or saved gift cards yet.')+'</td></tr>';
 }
@@ -314,7 +314,7 @@ function renderOrganizer(d){
   if(missing)h+='<p class="muted">'+missing+' teammates still need to choose a team.</p>';
  }
  if(adminTab==='poems'){
-  h='<h2>Clue poems</h2><p>'+(d.phase==='revealed'?'Each saved poem, labeled by recipient.':'One poem per saved gift card. Names and pairings stay hidden until reveal.')+'</p>'+btn('refreshPoems','Refresh poems');
+  h='<h2>Clue poems</h2><p>'+(d.phase==='revealed'?'Each saved poem, labeled by recipient.':'Anonymous preview. Organizers can see poem authors in Teammates; assignment pairs stay sealed until reveal.')+'</p>'+btn('refreshPoems','Refresh poems');
   if(!Array.isArray(d.poems))h+='<p role="status">Loading saved poems…</p>';
   else if(!d.poems.length)h+='<p>No poems yet. They’re saved when teammates submit their gift cards.</p>';
   else h+='<p><strong>'+d.poems.length+'</strong> saved '+(d.poems.length===1?'poem':'poems')+'.</p><div class="teamList">'+d.poems.map((p,i)=>'<article class="letterPaper" aria-label="'+safe(p.name||('Anonymous poem '+(i+1)))+'">'+letterHeading(p.name?'RECIPIENT: '+safe(p.name):'ANONYMOUS POEM '+(i+1))+String(p.clue??'').split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you.</p></article>').join('')+'</div>';

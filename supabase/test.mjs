@@ -182,6 +182,22 @@ const anonymous=(await call('status',{include_poems:true})).poems;
 assert.equal(anonymous.length,users.length);
 assert(anonymous.every(p=>Object.keys(p).join(',')==='clue'));
 assert.deepEqual(anonymous.map(p=>p.clue).sort(),stored.map(p=>p.gift_poem).sort());
+await q('reset role');
+const namedOrganizerPoems=await readFile(new URL('./organizer_named_poems.sql',import.meta.url),'utf8');
+await db.exec(namedOrganizerPoems);
+await db.exec(namedOrganizerPoems);
+await actor(1);
+const namedBeforeDraw=(await call('status')).roster;
+assert.equal(namedBeforeDraw.length,users.length);
+for(const p of namedBeforeDraw){
+ const user=Number(p.name.split(' ').at(-1));
+ assert.equal(p.gift_poem,stored.find(x=>x.user_id===uid(user)).gift_poem);
+ assert(!('recipient' in p)&&!('giver' in p)&&!('team_id' in p));
+}
+await actor(2);
+assert.equal((await call('status',{include_poems:true})).roster,undefined);
+assert.equal((await call('status')).poems,undefined);
+await actor(1);
 const result=await call('draw'); // Single organizer action from signup.
 assert.equal(result.phase,'drawn');
 assert.deepEqual(Object.keys(result.match),['clue']);
