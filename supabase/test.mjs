@@ -491,6 +491,14 @@ await q('reset role');
 const reshuffleMigration=await readFile(new URL('./reshuffle_and_pending_signins.sql',import.meta.url),'utf8');
 await db.exec(reshuffleMigration);
 await db.exec(reshuffleMigration);
+const scopedReshuffle=await readFile(new URL('./reshuffle_scoped_delete.sql',import.meta.url),'utf8');
+await db.exec(scopedReshuffle);
+await db.exec(scopedReshuffle);
+const reshuffleFunction=(await q("select pg_get_functiondef('swipe_santa.dispatch(text,jsonb)'::regprocedure) as fn")).rows[0].fn;
+assert.match(reshuffleFunction,/delete from swipe_santa\.matches where giver=any\(people\);/);
+assert(!reshuffleFunction.includes('delete from swipe_santa\.matches;'));
+console.log('PASS: reshuffle deletes only current givers, satisfying Supabase safe-delete requirements.');
+
 await q('insert into swipe_santa.check_ins(user_id) values ($1)',[uid(10)]);
 await actor(1);
 let state=(await call('assignment_admin'));
