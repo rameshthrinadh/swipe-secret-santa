@@ -14,7 +14,7 @@ The winter village runs without any backend setup. The gift exchange needs your 
 
 1. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SANTA_COMPANY_DOMAIN` in the build environment. Never put a service-role key in the frontend.
 2. Replace `company.example.com` in the SQL files with your Google Workspace domain (including the escaped company[.]example[.]com patterns in SQL). In `supabase/organizer_account.sql`, `supabase/revealed_assignments.sql`, `supabase/cross_team_draw.sql`, and `supabase/team_management.sql`, replace the example organizer email with the verified Google address of your organizer.
-3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`, `timed_reveal.sql`, `poetic_clues.sql`, `stored_poems.sql`, `organizer_named_poems.sql`, `plain_language_poems.sql`, `gift_summary.sql`, `pending_interests.sql`.
+3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`, `timed_reveal.sql`, `poetic_clues.sql`, `stored_poems.sql`, `organizer_named_poems.sql`, `plain_language_poems.sql`, `gift_summary.sql`, `pending_interests.sql`, `organizer_workflow.sql`.
 4. Enable the Google provider in Supabase Auth, and add your site's exact root URL to the allowed redirect URLs. Then rebuild with `npm run build` and serve or deploy `dist/`.
 
 ## Deploy on Vercel
@@ -48,3 +48,5 @@ The tests use an isolated local database with dummy identities. Run them on the 
 Organizer → Settings → **What gifters see before reveal** selects Poem (default) or Gift summary. Gift summary returns only standardized interests and recognized gift items, with private account details and raw text still sealed. The switch does not affect saved letters, CSV poems, assignments, or the reveal date.
 
 Organizer → Teammates → Pending → **Edit interests** saves a private suggestion for a teammate who has signed in but not submitted a card. The teammate can edit it before saving; draft-only teammates remain pending and are not added to the draw.
+
+Run the draw from Organizer → Overview, then set **Show anonymous gift clues** and **Reveal recipient names** in Settings (IST). Organizers can view and swap two recipients in Assignments without breaking the cross-team rule; swaps lock at name reveal. Confirm and tell both gifters yourself if clues are already visible. Teammates → Edit details can update saved gift cards without changing assignments. Teams lock when the draw runs. Bulk edit gender is independent, organizer-only, and never changes the draw or the CSV export.
