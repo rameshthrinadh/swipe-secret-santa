@@ -1,0 +1,18 @@
+export function filterRoster(people,filter='',status='all'){
+ const query=filter.toLowerCase().trim();
+ return people.filter(person=>(status==='all'||status===(person.saved?'saved':'pending')) &&
+   (!query||[person.name,person.email,person.team].some(v=>String(v??'').toLowerCase().includes(query))));
+}
+
+function cell(value){
+ let s=String(value??'');
+ // CSV quoting preserves separators and newlines but does not disarm formulas.
+ if(/^[\p{White_Space}\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(s))s="'"+s;
+ return '"'+s.replaceAll('"','""')+'"';
+}
+
+export function rosterCsv(people,formatDate=v=>v){
+ const header=['Name','Work email','Team','Gift card status','Interests','Gifts they’d love','Things to avoid','Recorded (IST)'];
+ const rows=people.map(p=>[p.name,p.email,p.team,p.saved?'Saved':'Pending',p.saved?p.interests:'',p.saved?p.likes:'',p.saved?p.avoid:'',p.joined_at?formatDate(p.joined_at):'']);
+ return '\ufeff'+[header,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
