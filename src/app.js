@@ -33,7 +33,7 @@ adminButton.addEventListener('click',()=>{
 });
 el('closeAdmin').addEventListener('click',()=>{
  if(adminDirty&&!window.confirm('Leave without saving your settings?'))return;
- adminDirty=false;teamEdit=null;
+ adminDirty=false;teamEdit=null;rosterEdit=null;
  const u=new URL(location.href);u.hash='';history.pushState(null,'',u);syncAdmin();adminButton.focus();
 });
 window.addEventListener('popstate',()=>{syncAdmin();if(!adminPage.hidden)renderOrganizer(data)});
@@ -56,7 +56,7 @@ const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
 let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentPending=false, assignmentError=false;
 let profileNeedsConfirmation=false;
-let teamEdit=null, checkedInUser=null, rosterStatus='all';
+let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null;
 const interestOptions=suggestedInterests;
 let giftFilter='all';
 const interestKey=value=>value.trim().replace(/\s+/g,' ').toLowerCase();
@@ -71,7 +71,7 @@ function syncAdmin(){
  if(show&&mail.open)mail.close();
  adminPage.hidden=!show;
  world.hidden=show;
- if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null;rosterStatus='all'}
+ if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null;rosterStatus='all';rosterEdit=null}
 
 }
 function enableActions(disabled){
@@ -93,7 +93,7 @@ async function change(op,payload={},message=''){
   const next=await act(op,payload);
   if(request!==revision)return;
   if(op==='profile'){await flyLetter(mail,reduce);if(request!==revision)return;profileNeedsConfirmation=false}
-  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
+  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
  }catch(e){
   if(request===revision){
    if(op==='profile'&&e.message==='Confirm your letter before saving without edits.')profileNeedsConfirmation=true;
@@ -134,7 +134,7 @@ function render(){
  } else if(d.phase==='signup'&&new Date(d.signup_at)>new Date()){
   const options=teams.map(team=>'<option value="'+safe(team.id)+'"'+(p?.team_id===team.id?' selected':'')+'>'+safe(team.name)+'</option>').join('');
   mail.classList.add('letterMode');
-  h='<form id="profile" class="letterPaper">'+letterHeading(p?'EDIT YOUR LETTER':'WRITE TO SANTA')+'<div class="letterIdentity"><label>My name is<input name="name" aria-label="Your name" maxlength="70" required value="'+safe(p?.name??googleName())+'"></label><label>I’m on team<select name="team_id" aria-label="Your team" required><option value="">Pick your team</option>'+options+'</select></label></div><fieldset class="interestPicker"><legend>A few things I love</legend><div class="row interestChoices">'+interestOptions.map(k=>'<button class="chip" type="button" aria-pressed="false" aria-label="'+safe(k)+'" data-chip="'+safe(k)+'">'+safe(k)+'</button>').join('')+'</div><label for="interests">Your interests</label><input id="interests" aria-describedby="interestLimitHint" name="interests" maxlength="300" required value="'+safe(p?.interests)+'" placeholder="Pick a few or write your own"><small>Separate your own ideas with commas.</small><small id="interestLimitHint" aria-live="polite"></small></fieldset><label>If you’re looking for gift ideas…<textarea name="likes" maxlength="600" required placeholder="A cozy read, good coffee, a little desk plant…">'+safe(p?.likes)+'</textarea></label><label>One little thing to skip <small>(optional)</small><textarea name="avoid" maxlength="400" placeholder="Something you’d rather not receive">'+safe(p?.avoid)+'</textarea></label><p class="letterSignoff">Happy gifting,<br><strong id="letterSignature">'+safe(p?.name??googleName())+'</strong></p><div class="letterFooter"><small>Signups close '+safe(date(d.signup_at))+'. No links or contact details, please.'+(d.allow_profile_edits===false?' Once sent, this letter can’t be edited.':'')+'</small><button class="button primary">Save my clues</button></div></form>';
+  h='<form id="profile" class="letterPaper">'+letterHeading(p?'EDIT YOUR LETTER':'WRITE TO SANTA')+'<div class="letterIdentity"><label>My name is<input name="name" aria-label="Your name" maxlength="70" required value="'+safe(p?.name??googleName())+'"></label><label>I’m on team<select name="team_id" aria-label="Your team" required><option value="">Pick your team</option>'+options+'</select></label></div><fieldset class="interestPicker"><legend>A few things I love</legend><div class="row interestChoices">'+interestOptions.map(k=>'<button class="chip" type="button" aria-pressed="false" aria-label="'+safe(k)+'" data-chip="'+safe(k)+'">'+safe(k)+'</button>').join('')+'</div><label for="interests">Your interests</label><input id="interests" aria-describedby="interestLimitHint" name="interests" maxlength="300" required value="'+safe(p?.interests??d.draft_interests)+'" placeholder="Pick a few or write your own"><small>Separate your own ideas with commas.</small>'+(!p&&d.draft_interests?'<small>Your organizer suggested these interests. Edit or remove them before saving.</small>':'')+'<small id="interestLimitHint" aria-live="polite"></small></fieldset><label>If you’re looking for gift ideas…<textarea name="likes" maxlength="600" required placeholder="A cozy read, good coffee, a little desk plant…">'+safe(p?.likes)+'</textarea></label><label>One little thing to skip <small>(optional)</small><textarea name="avoid" maxlength="400" placeholder="Something you’d rather not receive">'+safe(p?.avoid)+'</textarea></label><p class="letterSignoff">Happy gifting,<br><strong id="letterSignature">'+safe(p?.name??googleName())+'</strong></p><div class="letterFooter"><small>Signups close '+safe(date(d.signup_at))+'. No links or contact details, please.'+(d.allow_profile_edits===false?' Once sent, this letter can’t be edited.':'')+'</small><button class="button primary">Save my clues</button></div></form>';
  } else if(d.phase==='signup'||d.phase==='locked'){
   h+='<h3>'+ (p?'Your clues are tucked away.':'Signups are closed.')+'</h3><p>'+ (p?'Check back after the draw.':'You don’t have a saved gift card.')+'</p>'+btn('refresh','Check again');
  }
@@ -232,7 +232,7 @@ function selectAdminTab(tab,focus=false){
  if(data?.admin!==true||adminPage.hidden||working)return;
  if(tab===adminTab){if(focus)el('adminTab-'+tab)?.focus();return}
  if(adminDirty&&!window.confirm('Switch tabs without saving your settings?'))return;
- adminDirty=false;teamEdit=null;adminTab=tab;note('',true);renderOrganizer(data);
+ adminDirty=false;teamEdit=null;rosterEdit=null;adminTab=tab;note('',true);renderOrganizer(data);
  if(focus)el('adminTab-'+tab)?.focus();
  if(tab==='poems')refresh();
 }
@@ -244,10 +244,10 @@ tabs.forEach((button,index)=>{
   event.preventDefault();selectAdminTab(tabs[to].dataset.tab,true);
  });
 });
-function rosterRows(people,filter,status='all'){
+function rosterRows(people,filter,status='all',canDraft=false){
  const visible=filterRoster(people,filter,status);
  return visible.length?visible.map(person=>{
-  const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd>'+(person.gift_poem?'<dt>Clue poem</dt><dd>'+safe(person.gift_poem).replaceAll('\n','<br>')+'</dd>':'')+'</dl></details>':'<span class="muted">Not yet saved</span>';
+  const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd>'+(person.gift_poem?'<dt>Clue poem</dt><dd>'+safe(person.gift_poem).replaceAll('\n','<br>')+'</dd>':'')+'</dl></details>':(person.draft_interests?'<span class="muted">Draft: '+safe(person.draft_interests)+'</span>':'<span class="muted">Not yet saved</span>')+(canDraft&&person.user_id?'<br><button type="button" class="quiet" data-draft-interests="'+safe(person.user_id)+'" aria-label="Edit interests for '+safe(person.name)+'">Edit interests</button>':'');
   return '<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+'</td><td><span class="rosterStatus '+(person.saved?'saved':'pending')+'">'+(person.saved?'Saved':'Pending')+'</span></td><td>'+card+'</td><td>'+safe(date(person.joined_at))+'</td></tr>';
  }).join(''):'<tr><td colspan="6">'+(people.length?'No teammates match those filters.':'No sign-ins or saved gift cards yet.')+'</td></tr>';
 }
@@ -284,6 +284,7 @@ function renderOrganizer(d){
  for(const p of people)if(p.team)counts.set(p.team,(counts.get(p.team)||0)+1);
  const missing=people.filter(p=>!p.team).length, largest=Math.max(0,...counts.values());
  const signupOpen=d.phase==='signup'&&new Date(d.signup_at)>new Date();
+ const canDraft=d.phase==='setup'||d.phase==='signup';
  const phase={setup:'Not open yet',signup:signupOpen?'Signups open':'Cutoff reached',locked:'Signups locked',drawn:'Draw complete',revealed:'Names revealed'}[d.phase];
  const summary='<dl class="eventSummary"><div><dt>Gift budget</dt><dd>'+safe(money(d.budget)||'Not set')+'</dd></div><div><dt>Signup cutoff (IST)</dt><dd>'+safe(date(d.signup_at)||'Not set')+'</dd></div><div><dt>Gift exchange (IST)</dt><dd>'+safe(date(d.exchange_at)||'Not set')+'</dd></div><div><dt>Recipient reveal (IST)</dt><dd>'+safe(date(d.reveal_at)||'Not set')+'</dd></div></dl>';
  let h='';
@@ -302,7 +303,9 @@ function renderOrganizer(d){
   else if(d.phase==='signup'&&largest*2>people.length)h+='<p class="muted">One team has more than half the signups. More people from other teams need to join before the draw.</p>';
  }
  if(adminTab==='teammates'){
-  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates have signed in to Secret Santa but haven’t saved a card. People who haven’t signed in aren’t listed.</p><div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button></div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus)+'</tbody></table></div>';
+  const editing=canDraft&&pending.find(p=>p.user_id===rosterEdit);
+  const draftForm=editing?'<form id="draftInterestsForm" class="form organizerForm"><label>Draft interests for '+safe(editing.name)+'<input id="draftInterestsInput" name="interests" maxlength="300" value="'+safe(editing.draft_interests)+'" placeholder="e.g. Reading, coffee"></label><small class="muted">Separate interests with commas. Leave blank to clear the draft. They can edit it before saving their own card.'+(d.phase==='signup'&&!signupOpen?' The signup cutoff has passed. Extend it in Settings if they still need to submit.':'')+'</small><div class="row"><button class="button primary">Save draft</button><button type="button" id="cancelDraftInterests" class="quiet">Cancel</button></div></form>':'';
+  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates have signed in to Secret Santa but haven’t saved a card. People who haven’t signed in aren’t listed.</p>'+draftForm+'<div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button></div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus,canDraft)+'</tbody></table></div>';
  }
  if(adminTab==='teams'){
   h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
@@ -368,8 +371,20 @@ function renderOrganizer(d){
   for(const id of ['lock','draw'])el(id)?.setAttribute('aria-disabled','true');
  }
  click('goAssignments',()=>selectAdminTab('assignments',true));
- el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
- el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
+ el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft)});
+ el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft)});
+ el('rosterRows')?.addEventListener('click',e=>{
+  const button=e.target.closest('[data-draft-interests]');
+  if(!button||working||!canDraft||!pending.some(p=>p.user_id===button.dataset.draftInterests))return;
+  if(adminDirty&&!window.confirm('Discard your unsaved interests?'))return;
+  adminDirty=false;rosterEdit=button.dataset.draftInterests;note('',true);renderOrganizer(data);el('draftInterestsInput')?.focus();
+ });
+ el('draftInterestsForm')?.addEventListener('input',()=>adminDirty=true);
+ click('cancelDraftInterests',()=>{
+  const previous=rosterEdit;adminDirty=false;rosterEdit=null;renderOrganizer(data);
+  [...adminPanel.querySelectorAll('[data-draft-interests]')].find(b=>b.dataset.draftInterests===previous)?.focus();
+ });
+ submit('draftInterestsForm',p=>change('set_pending_interests',{user_id:rosterEdit,interests:p.interests},p.interests.trim()?'Draft interests saved.':'Draft interests cleared.'));
  el('profileEditPolicy')?.addEventListener('input',()=>adminDirty=true);
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
  el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
