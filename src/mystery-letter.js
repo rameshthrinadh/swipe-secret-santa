@@ -18,7 +18,7 @@ export function driftFrames(width,height,count=80){
   const roll=20*(1-glide)+Math.sin(2*Math.PI*(t*1.38+.12))*16*drift;
   const pitch=Math.sin(2*Math.PI*(t*2.26+.12))*13*drift;
   const yaw=23*(1-glide)-Math.sin(2*Math.PI*t*1.17)*19*drift;
-  return {transform:`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${roll.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale(${(.52+.48*glide).toFixed(3)})`,opacity:Math.min(1,t*11)};
+  return {transform:`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${roll.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale(${(.21+.79*glide).toFixed(3)})`,opacity:Math.min(1,t*11)};
  });
 }
 
@@ -35,12 +35,18 @@ export function animateMysteryLetter(dialog,reduced=false){
  stage.setAttribute('aria-label','A letter from the North Pole');
  stage.innerHTML='<div class="mysteryGust" aria-hidden="true"><i></i><i></i><i></i></div>'
   +'<div class="mysteryLanding"><div class="mysteryTilter"><div class="mysteryEnvelopeBack"></div>'
-  +'<div class="mysteryFlap"></div><div class="mysterySlip" aria-hidden="true"><span>North Pole Post</span><i></i><i></i></div>'
+  +'<div class="mysteryFlap"></div><div class="mysterySlip" aria-hidden="true"><div class="mysteryParchment"><span>North Pole Post</span><i></i><i></i><small>Special delivery</small></div></div>'
   +'<div class="mysteryEnvelopeFront"></div><span class="mysteryPostmark" aria-hidden="true">NORTH<br>POLE</span>'
-  +'<button type="button" class="mysterySeal" aria-label="Break the wax seal and open your letter" disabled>❄</button>'
+  +'<button type="button" class="mysterySeal" aria-label="Break the wax seal and open your letter" disabled><span aria-hidden="true">❄</span></button>'
   +'<span class="mysteryPoppers" aria-hidden="true">'+flakes+'</span></div></div>'
   +'<p class="mysteryHint" aria-live="polite">Special delivery from the North Pole…</p>'
   +'<button type="button" class="quiet mysterySkip">Skip animation</button>';
+ const fitToCard=()=>{
+  const card=dialog.querySelector('#app > .letterPaper')||dialog.querySelector('#app');
+  const width=card?.getBoundingClientRect?.().width;
+  if(Number.isFinite(width)&&width>0)stage.style.setProperty('--mystery-card-width',width+'px');
+ };
+ fitToCard();
  const seal=stage.querySelector('.mysterySeal'),skip=stage.querySelector('.mysterySkip');
  const tip=stage.querySelector('.mysteryHint'),tilt=stage.querySelector('.mysteryTilter'),landing=stage.querySelector('.mysteryLanding');
  let landTimer,endTimer,flight,landed=false,opened=false;
@@ -64,7 +70,7 @@ export function animateMysteryLetter(dialog,reduced=false){
  const land=()=>{
   if(landed||opened)return;
   clearTimeout(landTimer);
-  landed=true;stage.classList.add('landed');seal.disabled=false;
+  fitToCard();landed=true;stage.classList.add('landed');seal.disabled=false;
   tip.textContent='Break the wax seal to open your letter.';
   if(doc.activeElement===skip)seal.focus({preventScroll:true});
  };

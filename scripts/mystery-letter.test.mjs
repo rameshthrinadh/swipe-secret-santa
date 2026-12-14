@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {animateMysteryLetter,driftFrames} from '../src/mystery-letter.js';
-const node=()=>({classes:new Set(),style:{removeProperty(){}},handlers:{},focus(){doc.activeElement=this;},addEventListener(k,v){this.handlers[k]=v;},removeEventListener(k){delete this.handlers[k];},remove(){this.removed=true;},setAttribute(){}});
+const node=()=>({classes:new Set(),style:{values:{},removeProperty(){},setProperty(key,value){this.values[key]=value;}},handlers:{},focus(){doc.activeElement=this;},addEventListener(k,v){this.handlers[k]=v;},removeEventListener(k){delete this.handlers[k];},remove(){this.removed=true;},setAttribute(){}});
 const root=node(),classes=new Set(),dialogChildren=[{inert:false},{inert:true}];
 const nodes=Object.fromEntries(['.mysterySeal','.mysterySkip','.mysteryHint','.mysteryTilter','.mysteryLanding'].map(k=>[k,node()]));
 root.querySelector=k=>nodes[k];
 const doc={createElement:()=>root,activeElement:null};
 let appends=0;
-const dialog={...node(),open:true,ownerDocument:doc,classList:{add:k=>classes.add(k),remove:(...keys)=>keys.forEach(k=>classes.delete(k))},children:dialogChildren,contains:()=>false,querySelector:()=>null,append(){appends++;}};
+const dialog={...node(),open:true,ownerDocument:doc,classList:{add:k=>classes.add(k),remove:(...keys)=>keys.forEach(k=>classes.delete(k))},children:dialogChildren,contains:()=>false,querySelector:selector=>selector==='#app > .letterPaper'?{getBoundingClientRect:()=>({width:612})}:null,append(){appends++;}};
 root.classList={add:k=>root.classes.add(k)};
 animateMysteryLetter(dialog,true);assert.equal(appends,0);
 dialog.open=false;animateMysteryLetter(dialog);assert.equal(appends,0);
@@ -26,6 +26,9 @@ console.log('PASS: wind-driven mystery letter waits for the seal, opens on deman
 const frameSet=driftFrames(1280,800);
 assert.equal(frameSet.length,81);
 assert.equal(frameSet[0].opacity,0);
+assert.match(frameSet[0].transform,/scale\(0\.210\)/);
+assert.equal(root.style.values['--mystery-card-width'],'612px');
+assert.match(root.innerHTML,/mysteryParchment/);
 assert.equal(frameSet.at(-1).opacity,1);
 assert.match(frameSet.at(-1).transform,/translate3d\(0\.00px,0\.00px,0\) .* scale\(1\.000\)/);
 const coords=frameSet.map(f=>f.transform.match(/translate3d\(([-\d.]+)px,([-\d.]+)px/).slice(1,3).map(Number));
@@ -37,3 +40,5 @@ for(let i=1;i<coords.length;i++){
  previousStep=step;
 }
 console.log('PASS: continuous drift begins off the upper right and settles smoothly.');
+
+console.log('PASS: the envelope grows from a small entry to the actual card width and contains unfolding paper.');
