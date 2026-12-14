@@ -63,7 +63,7 @@
  </g>
 </svg></div>
 <header class="mast"><a class="brand" href="/" aria-label="Swipe Secret Santa home"><img class="swipeMark" src="/swipe-logo.svg?v=warm" alt="" width="25" height="25"><span>swipe <small>/ THE WINTER CLUB</small></span></a><div class="toggles"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button id="motion" class="quiet" aria-pressed="true">Snow on</button><button id="logout" class="quiet" hidden>Sign out</button></div></header>
-<div class="worldCopy"><p class="kicker">✦ SWIPE CHRISTMAS SPECIAL</p><h1 id="title">Secret <em>Santa</em></h1><p>Secret gifts. Extremely public snowballs.</p><div class="homeActions"><button class="button primary" id="openMail">✦ Gift exchange</button><button class="button quiet" id="openAdmin" hidden>Organizer panel</button></div></div>
+<div class="worldCopy"><p class="kicker">✦ SWIPE CHRISTMAS SPECIAL</p><h1 id="title">Secret <em>Santa</em></h1><p>Secret gifts. Extremely public snowballs.</p><div class="homeActions"><button class="button primary" id="openMail">✦ Gift exchange</button><button class="button quiet" id="openRecipient">🎁 My gift recipient</button><button class="button quiet" id="openAdmin" hidden>Organizer panel</button></div></div>
 <div class="playDock">
 <div class="hintLine"><p id="hint">Drag across the cabin roof or the ground to brush snow away.</p><p id="score" role="status"></p></div>
 <nav class="playTools" aria-label="Winter playground tools">
@@ -75,7 +75,7 @@
 <button class="tool" id="reset"><span aria-hidden="true">↻</span> Reset snow</button>
 </nav>
 <details class="playHelp"><summary>Keyboard &amp; quick actions</summary><div class="row"><button class="quiet" id="clearRoof">Clear roof</button><button class="quiet" id="clearGround">Clear ground</button><button class="quiet" id="buildMan">Build snowman</button><button class="quiet" id="addOrnament">Add ornament</button></div></details>
-</div></main><dialog id="mailDialog" aria-labelledby="mailTitle"><div class="mailTop"><p class="kicker" id="mailTitle">✦ SECRET SANTA</p><form method="dialog" class="soundActions"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button class="quiet" aria-label="Close gift exchange">Close</button></form></div><section id="exchange" class="exchange"><div class="sectionLabel"><p class="kicker">✦ THE GIFT EXCHANGE</p><h2>Gift exchange</h2><p id="phaseHelp">A little mystery for Swipe teammates.</p></div><div id="app" class="panel" aria-live="polite"><p>Opening the exchange…</p></div><div id="notice" class="notice" role="status"></div></section></dialog><main id="adminPage" class="organizerPage" aria-labelledby="adminTitle" hidden>
+</div></main><dialog id="mailDialog" aria-labelledby="mailTitle"><div class="mailTop"><p class="kicker" id="mailTitle">✦ SECRET SANTA</p><form method="dialog" class="soundActions"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button class="quiet" aria-label="Close gift exchange">Close</button></form></div><section id="exchange" class="exchange"><div class="sectionLabel"><p class="kicker">✦ THE GIFT EXCHANGE</p><h2 id="exchangeHeading">Gift exchange</h2><p id="phaseHelp">A little mystery for Swipe teammates.</p></div><div id="app" class="panel" aria-live="polite"><p>Opening the exchange…</p></div><div id="notice" class="notice" role="status"></div></section></dialog><main id="adminPage" class="organizerPage" aria-labelledby="adminTitle" hidden>
 <header class="organizerMast"><span class="organizerBrand">✦ SWIPE / SECRET SANTA</span><div class="soundActions"><button type="button" class="quiet" data-site-sound aria-label="Site sound" aria-pressed="false">Play sound</button><button type="button" id="closeAdmin" class="quiet">Back to winter village</button></div></header>
 <div class="organizerBody">
 <p class="kicker">THE CONTROL ROOM</p><h1 id="adminTitle" tabindex="-1">Organizer panel</h1>
@@ -84,6 +84,7 @@
 <button type="button" role="tab" id="adminTab-overview" data-tab="overview" aria-selected="true" aria-controls="adminApp">Overview</button>
 <button type="button" role="tab" id="adminTab-teammates" data-tab="teammates" aria-selected="false" aria-controls="adminApp" tabindex="-1">Teammates</button>
 <button type="button" role="tab" id="adminTab-teams" data-tab="teams" aria-selected="false" aria-controls="adminApp" tabindex="-1">Teams</button>
+<button type="button" role="tab" id="adminTab-poems" data-tab="poems" aria-selected="false" aria-controls="adminApp" tabindex="-1">Poems</button>
 <button type="button" role="tab" id="adminTab-assignments" data-tab="assignments" aria-selected="false" aria-controls="adminApp" tabindex="-1">Assignments</button>
 <button type="button" role="tab" id="adminTab-settings" data-tab="settings" aria-selected="false" aria-controls="adminApp" tabindex="-1">Settings</button>
 </div><div id="adminNotice" class="notice" role="status"></div>

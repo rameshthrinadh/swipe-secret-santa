@@ -11,7 +11,19 @@ const panel=el('app'), notice=el('notice'), hero=document.querySelector('.hero')
 const { tone, shake, reduce } = setupPlayground();
 const mail=el('mailDialog'), adminPage=el('adminPage'), adminPanel=el('adminApp'), world=el('world');
 const adminButton=el('openAdmin');
-el('openMail').addEventListener('click',()=>{note();mail.showModal();refresh()});
+let mailMode='exchange';
+function openGiftSection(mode){
+ if(mode!==mailMode&&dirty){
+  if(!window.confirm('Leave without saving your gift clues?'))return;
+  dirty=false;
+ }
+ mailMode=mode;
+ note('',false);render();
+ if(!mail.open)mail.showModal();
+ refresh();
+}
+el('openMail').addEventListener('click',()=>openGiftSection('exchange'));
+el('openRecipient').addEventListener('click',()=>openGiftSection('recipient'));
 adminButton.addEventListener('click',()=>{
  if(data?.admin!==true)return;
  history.pushState(null,'','#organizer');
@@ -25,7 +37,10 @@ el('closeAdmin').addEventListener('click',()=>{
 window.addEventListener('popstate',()=>{syncAdmin();if(!adminPage.hidden)renderOrganizer(data)});
 
 
-if(new URLSearchParams(location.search).has('code') || new URLSearchParams(location.search).has('error_description')) mail.showModal();
+if(new URLSearchParams(location.search).has('code') || new URLSearchParams(location.search).has('error_description')){
+ try{if(sessionStorage.getItem('santa-return-to-recipient')==='1')mailMode='recipient';sessionStorage.removeItem('santa-return-to-recipient')}catch{}
+ mail.showModal();
+}
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const googleName=()=>{
  const metadata=session?.user?.user_metadata;
@@ -93,19 +108,22 @@ function savedGiftCard(profile){
 }
 function render(){
  mail.classList.remove('letterMode');
+ el('exchangeHeading').textContent=mailMode==='recipient'?'My gift recipient':'Gift exchange';
+ el('phaseHelp').textContent=mailMode==='recipient'?'Your Secret Santa assignment.':'A little mystery for Swipe teammates.';
  el('logout').hidden=!session;
  syncAdmin();
  if(!auth){panel.innerHTML='<h3>The elves are setting up.</h3><p>The gift exchange isn’t connected yet. The winter village is open.</p>';return}
  if(!session){
   panel.innerHTML='<span class="tag">SWIPE ONLY</span><h3>Hey, Santa.</h3><p>Use your <strong>@'+safe(companyDomain)+'</strong> Google account to get in.</p>'+btn('login','Continue with Google');
-  click('login',async()=>{note();el('login').disabled=true;const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:companyDomain,prompt:'select_account'}}});if(error){note(error.message);el('login').disabled=false}});
+  click('login',async()=>{note();el('login').disabled=true;try{if(mailMode==='recipient')sessionStorage.setItem('santa-return-to-recipient','1');else sessionStorage.removeItem('santa-return-to-recipient')}catch{}const {error}=await auth.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{hd:companyDomain,prompt:'select_account'}}});if(error){note(error.message);el('login').disabled=false}});
   return;
  }
  if(!data){panel.innerHTML='<h3>Checking your sign-in.</h3><p>Only Swipe Google accounts can join.</p>'+btn('retry','Try again');click('retry',refresh);return}
  const d=data,p=d.profile,m=d.match, teams=Array.isArray(d.teams)?d.teams:[];
- const phaseName={setup:'COMING SOON',signup:'SIGNUPS OPEN',locked:'SIGNUPS CLOSED',drawn:'MATCHES READY',revealed:'NAMES REVEALED'};
+ const phaseName={setup:'COMING SOON',signup:'SIGNUPS OPEN',locked:'SIGNUPS CLOSED',drawn:'MATCHES SEALED',revealed:'NAMES REVEALED'};
  el('phaseHelp').textContent=[d.exchange_at?'Exchange: '+date(d.exchange_at):'A little mystery for Swipe teammates.',d.budget?'Budget: '+money(d.budget):''].filter(Boolean).join(' · ');
  let h='<span class="tag">'+phaseName[d.phase]+'</span>';
+ if(mailMode==='exchange'){
  if(d.phase==='setup'){h+='<h3>The elves are setting up.</h3><p>Check back when signups open.</p>'}
  if(p&&d.allow_profile_edits===false&&['signup','locked'].includes(d.phase)){
   mail.classList.add('letterMode');h=savedGiftCard(p);
@@ -119,15 +137,25 @@ function render(){
   h+='<h3>'+ (p?'Your clues are tucked away.':'Signups are closed.')+'</h3><p>'+ (p?'Check back after the draw.':'You don’t have a saved gift card.')+'</p>'+btn('refresh','Check again');
  }
  if(d.phase==='drawn'||d.phase==='revealed'){
+  if(p){mail.classList.add('letterMode');h=savedGiftCard(p)+btn('viewRecipient','My gift recipient')}
+  else h+='<h3>No saved gift card.</h3><p>The signup list is closed.</p>';
+ }
+ }else if(d.phase==='drawn'&&p){
+  if(typeof m?.clue==='string'&&m.clue.trim()){
+   mail.classList.add('letterMode');
+   h+='<article class="letterPaper" aria-label="Anonymous gift clues">'+letterHeading('A CLUE FROM YOUR RECIPIENT')+m.clue.split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you,<br><strong>Your mystery teammate</strong></p></article>';
+  }
+  h+='<div class="sealedNote"><strong>The name stays under wraps.</strong><p>'+(d.reveal_at?'Their name and full gift details unlock '+safe(date(d.reveal_at))+'.':'Your organizer hasn’t set the reveal time yet.')+'</p></div>'+btn('refresh','Check again');
+ }else if(d.phase==='revealed'){
   if(!m)h+='<h3>No match this time.</h3><p>You had to save your clues before the draw to join.</p>';
   else if(!opened)h+='<div class="gift" id="parcel"><span class="giftIcon" aria-hidden="true">🎁</span><h3>Special delivery.</h3><p>Drag the ribbon or press the button to open it.</p>'+btn('unwrap','Pull the ribbon')+'</div>';
   else {
    h+='<h3>'+(sawName&&m.name?'You’re gifting to '+safe(m.name)+'.':'Your mystery match.')+'</h3>';
    if(d.phase==='revealed'&&!sawName)h+='<div class="frost" id="frost" aria-hidden="true">❄ &nbsp; Wipe here to reveal the name &nbsp; ❄</div>'+btn('revealName','Reveal name');
-   if(d.phase==='drawn')h+='<p>Clues now. Name later.</p>'+btn('refresh','Check for reveal');
    h+='<div class="details">'+[['Interests',m.interests],['Would love',m.likes],['Avoid',m.avoid]].filter(k=>k[1]).map(k=>'<section><strong>'+k[0]+'</strong>'+safe(k[1])+'</section>').join('')+'</div>'+giftIdeasMarkup(m.interests);
   }
- }
+ }else if(d.phase==='drawn')h+='<h3>No match this time.</h3><p>You had to save a gift card before the draw to join.</p>';
+ else h+='<h3>No assignment yet.</h3><p>Check back after the organizer assigns gifts.</p>'+btn('refresh','Check again');
  if(!adminDirty)renderOrganizer(d);
  if(dirty)return;
  panel.innerHTML=h;
@@ -170,6 +198,7 @@ function render(){
   if(mustConfirm&&!await confirmSealedLetter())return;
   change('profile',{...p,confirm_read_only:mustConfirm},'Your letter is on its way.');
  });
+ click('viewRecipient',()=>openGiftSection('recipient'));
  click('refresh',()=>refresh(true));
  const unwrap=()=>{if(opened)return;opened=true;el('parcel')?.classList.add('opening');tone(523);setTimeout(render,reduce?0:480)};
  click('unwrap',unwrap);
@@ -200,6 +229,7 @@ function selectAdminTab(tab,focus=false){
  if(adminDirty&&!window.confirm('Switch tabs without saving your settings?'))return;
  adminDirty=false;teamEdit=null;adminTab=tab;note('',true);renderOrganizer(data);
  if(focus)el('adminTab-'+tab)?.focus();
+ if(tab==='poems')refresh();
 }
 tabs.forEach((button,index)=>{
  button.addEventListener('click',()=>selectAdminTab(button.dataset.tab));
@@ -251,15 +281,15 @@ function renderOrganizer(d){
  const missing=people.filter(p=>!p.team).length, largest=Math.max(0,...counts.values());
  const signupOpen=d.phase==='signup'&&new Date(d.signup_at)>new Date();
  const phase={setup:'Not open yet',signup:signupOpen?'Signups open':'Cutoff reached',locked:'Signups locked',drawn:'Draw complete',revealed:'Names revealed'}[d.phase];
- const summary='<dl class="eventSummary"><div><dt>Gift budget</dt><dd>'+safe(money(d.budget)||'Not set')+'</dd></div><div><dt>Signup cutoff (IST)</dt><dd>'+safe(date(d.signup_at)||'Not set')+'</dd></div><div><dt>Gift exchange (IST)</dt><dd>'+safe(date(d.exchange_at)||'Not set')+'</dd></div></dl>';
+ const summary='<dl class="eventSummary"><div><dt>Gift budget</dt><dd>'+safe(money(d.budget)||'Not set')+'</dd></div><div><dt>Signup cutoff (IST)</dt><dd>'+safe(date(d.signup_at)||'Not set')+'</dd></div><div><dt>Gift exchange (IST)</dt><dd>'+safe(date(d.exchange_at)||'Not set')+'</dd></div><div><dt>Recipient reveal (IST)</dt><dd>'+safe(date(d.reveal_at)||'Not set')+'</dd></div></dl>';
  let h='';
  if(adminTab==='overview'){
   h='<span class="tag">'+phase+'</span><h2>Exchange overview</h2><p><strong>'+people.length+'</strong> '+(people.length===1?'teammate has':'teammates have')+' saved their gift clues.</p>'+summary;
   h+='<div class="row organizerActions">';
   if(d.phase==='setup')h+=teams.length<2?btn('goTeams','Add teams'):btn('goSettings','Set up the exchange');
   if(d.phase==='signup')h+=btn('lock','Lock signups');
-  if(d.phase==='locked')h+=btn('draw','Run the draw');
-  if(d.phase==='drawn')h+=btn('reveal','Reveal names');
+  if(['signup','locked'].includes(d.phase))h+=d.reveal_at?btn('draw','Assign gifts'):btn('goSettings','Set reveal date');
+  if(d.phase==='drawn'&&!d.reveal_at)h+=btn('goSettings','Set reveal date');
   if(d.phase==='revealed')h+=btn('goAssignments','View assignments');
   h+='</div>';
   if(d.phase==='signup'&&teams.length<2)h+='<p class="muted">Add at least two teams before teammates can sign up.</p>'+btn('goTeams','Add teams');
@@ -283,15 +313,23 @@ function renderOrganizer(d){
   if(!teams.length)h+='<p class="muted">No teams yet. Add at least two.</p>';
   if(missing)h+='<p class="muted">'+missing+' teammates still need to choose a team.</p>';
  }
+ if(adminTab==='poems'){
+  h='<h2>Clue poems</h2><p>'+(d.phase==='revealed'?'Each saved poem, labeled by recipient.':'One poem per saved gift card. Names and pairings stay hidden until reveal.')+'</p>'+btn('refreshPoems','Refresh poems');
+  if(!Array.isArray(d.poems))h+='<p role="status">Loading saved poems…</p>';
+  else if(!d.poems.length)h+='<p>No poems yet. They’re saved when teammates submit their gift cards.</p>';
+  else h+='<p><strong>'+d.poems.length+'</strong> saved '+(d.poems.length===1?'poem':'poems')+'.</p><div class="teamList">'+d.poems.map((p,i)=>'<article class="letterPaper" aria-label="'+safe(p.name||('Anonymous poem '+(i+1)))+'">'+letterHeading(p.name?'RECIPIENT: '+safe(p.name):'ANONYMOUS POEM '+(i+1))+String(p.clue??'').split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you.</p></article>').join('')+'</div>';
+ }
  if(adminTab==='assignments'){
   h='<h2>Who gifts to whom</h2>';
-  if(d.phase!=='revealed')h+='<div class="sealedNote"><strong>Still under wraps.</strong><p>The full list opens here after you reveal names. Until then, even the organizer can’t see pairings.</p></div>';
+  if(d.phase!=='revealed')h+='<div class="sealedNote"><strong>Still under wraps.</strong><p>The full list opens automatically at the scheduled reveal. Until then, even the organizer can’t see pairings.</p></div>';
   else if(assignmentError)h+='<p>Couldn’t load the assignments.</p>'+btn('retryAssignments','Try again');
   else if(!assignments)h+='<p role="status">Unwrapping assignments…</p>';
   else h+='<p>'+assignments.length+' assignments. Only the organizer sees this full list.</p><div class="tableScroll"><table><caption class="srOnly">Gift assignments</caption><thead><tr><th scope="col">Giver</th><th scope="col">Recipient</th></tr></thead><tbody>'+assignments.map(pair=>'<tr><th scope="row">'+safe(pair.giver)+'</th><td>'+safe(pair.recipient)+'</td></tr>').join('')+'</tbody></table></div>';
  }
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
+  if(['setup','signup','locked'].includes(d.phase)||(d.phase==='drawn'&&!d.reveal_at))h+='<form id="revealForm" class="form organizerForm"><label>Recipient reveal date and time (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Names and gift clues unlock automatically then. The time locks when gifts are assigned.</small><div><button class="button primary">Save reveal time</button></div></form><hr>';
+  else h+='<p>Recipient reveal: '+safe(date(d.reveal_at)||'Already revealed')+'.</p>';
   if(d.phase==='setup'||d.phase==='signup')h+='<p>Set the budget and dates. No one likes a mystery deadline.</p><form id="configure" class="form organizerForm"><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="'+safe(d.budget)+'"></label><label>Signup cutoff (IST)<input type="datetime-local" name="signup_at" required value="'+safe(localDate(d.signup_at))+'"></label><label>Gift exchange (IST)<input type="datetime-local" name="exchange_at" required value="'+safe(localDate(d.exchange_at))+'"></label><div><button class="button primary">'+(d.phase==='setup'?'Open signups':'Save settings')+'</button></div></form>';
   if(d.phase==='setup'||d.phase==='signup')h+='<hr><form id="interestLimitForm" class="form organizerForm"><label>Maximum interests per teammate<input type="number" inputmode="numeric" name="max_interests" min="1" max="150" step="1" placeholder="No limit" value="'+safe(d.max_interests??'')+'"></label><small class="muted">Leave blank for no limit. Counts chips and typed interests together. Existing cards stay saved.</small><div><button class="button primary">Save interest limit</button></div></form>';
   else h+='<p>Settings are locked now that signups have closed.</p>'+summary+'<p>Maximum interests: '+safe(d.max_interests??'No limit')+'</p>';
@@ -321,7 +359,9 @@ function renderOrganizer(d){
    if(team&&window.confirm('Delete “'+team.name+'”?'))change('delete_team',{team_id:team.id},'Team deleted.');
   }));
  }
- if(adminTab==='overview'&&d.phase==='signup'&&(people.length<2||missing||largest*2>people.length))el('lock').setAttribute('aria-disabled','true');
+ if(adminTab==='overview'&&(people.length<2||missing||largest*2>people.length)){
+  for(const id of ['lock','draw'])el(id)?.setAttribute('aria-disabled','true');
+ }
  click('goAssignments',()=>selectAdminTab('assignments',true));
  el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
  el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus)});
@@ -329,27 +369,29 @@ function renderOrganizer(d){
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
  el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
  submit('interestLimitForm',p=>change('set_interest_limit',{max_interests:p.max_interests===''?null:Number(p.max_interests)},'Interest limit saved.'));
+ el('revealForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('revealForm',p=>{try{change('set_reveal_at',{reveal_at:indianIso(p.reveal_at)},'Reveal time saved.')}catch{note('Enter a valid reveal date and time.',true)}});
  el('configure')?.addEventListener('input',()=>adminDirty=true);
  submit('configure',p=>{try{change('configure',{...p,signup_at:indianIso(p.signup_at),exchange_at:indianIso(p.exchange_at)},'Settings saved.')}catch{note('Enter valid dates and times.',true)}});
  for(const [id,question,done] of [
   ['lock','Lock the list? No more signups or gift card edits.','Signups locked.'],
-  ['draw','Run the draw? You can’t draw again.','Draw done. Clues are ready.'],
-  ['reveal','Reveal names to participants and unlock the organizer assignment list? You can’t undo this.','Names revealed.']
+  ['draw','Assign gifts now? This closes signups and locks the assignments and reveal time.','Gifts assigned. Details stay sealed until reveal.']
  ])click(id,()=>{if(el(id)?.getAttribute('aria-disabled')!=='true'&&window.confirm(question))change(id,{},done)});
  click('refreshRoster',()=>refresh(true));
+ click('refreshPoems',()=>refresh(true));
 }
 async function refresh(explicit=false){
  if(!session||working||(!explicit&&(dirty||adminDirty)))return;
  const request=revision;
  try{
   const actor=session.user.id;
-  const x=await act(checkedInUser===actor?'status':'check_in');
+  const x=await act(checkedInUser===actor?'status':'check_in',!adminPage.hidden&&data?.admin===true&&adminTab==='poems'?{include_poems:true}:{});
   if(request!==revision||working||(!explicit&&(dirty||adminDirty)))return;
   checkedInUser=actor;
   const changed=JSON.stringify(x)!==JSON.stringify(data);
   data=x;
   if(changed||explicit)render();
-  if(explicit)note(!adminPage.hidden?'Roster refreshed.':'Up to date.');
+  if(explicit)note(!adminPage.hidden?(adminTab==='poems'?'Poems refreshed.':'Roster refreshed.'):'Up to date.');
  }catch(e){
   if(request!==revision||working)return;
   if(e.code==='42501'){data=null;render()}
@@ -369,4 +411,3 @@ setInterval(()=>{if(!document.hidden)refresh()},20000);
 const authError=new URLSearchParams(location.search).get('error_description')??new URLSearchParams(location.hash.slice(1)).get('error_description');
 if(authError)note('Google sign-in didn’t finish. Please try again with your Swipe account.');
 if(new URLSearchParams(location.search).has('code'))setTimeout(()=>{const u=new URL(location.href);u.searchParams.delete('code');history.replaceState(null,'',u)},3500);
-

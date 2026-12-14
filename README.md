@@ -1,6 +1,6 @@
 # Swipe Secret Santa
 
-A company Secret Santa with a playable winter village. Brush snow off the roof, build a snowman, decorate the tree, and watch Santa drop a gift. The exchange uses Google sign-in, anonymous gift clues until reveal, and a draw that pairs participants across teams.
+A company Secret Santa with a playable winter village. Brush snow off the roof, build a snowman, decorate the tree, and watch Santa drop a gift. The exchange uses Google sign-in, a draw that pairs participants across teams, and a server-timed reveal.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ The winter village runs without any backend setup. The gift exchange needs your 
 
 1. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SANTA_COMPANY_DOMAIN` in the build environment. Never put a service-role key in the frontend.
 2. Replace `company.example.com` in the SQL files with your Google Workspace domain (including the escaped company[.]example[.]com patterns in SQL). In `supabase/organizer_account.sql`, `supabase/revealed_assignments.sql`, `supabase/cross_team_draw.sql`, and `supabase/team_management.sql`, replace the example organizer email with the verified Google address of your organizer.
-3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`.
+3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`, `timed_reveal.sql`, `poetic_clues.sql`, `stored_poems.sql`.
 4. Enable the Google provider in Supabase Auth, and add your site's exact root URL to the allowed redirect URLs. Then rebuild with `npm run build` and serve or deploy `dist/`.
 
 ## Deploy on Vercel
@@ -30,6 +30,12 @@ The organizer’s Teammates tab lists saved gift cards and participants who sign
 Organizers can set a maximum number of unique interests in Settings. A blank value keeps the exchange uncapped.
 
 Organizers can turn off editing after the first gift-card save in Settings. Existing cards are not changed or removed.
+
+Before drawing, save the **Recipient reveal date and time (IST)** in Organizer → Settings. Press **Assign gifts** in Overview to close signups and run the one-time randomized cross-team draw. The reveal time is locked after assignment. An existing draw without a reveal time can set it once. Already revealed events stay revealed.
+
+Participants use **My gift recipient** on the homepage. Before the scheduled time the server returns only a short, anonymous verse. It withholds raw answers, identity fields, and organizer pairings. Each saved gift card has one stored poem generated from its interests and wish list. Existing cards are backfilled. Organizer → Poems lists these without names before reveal and labels them by recipient after reveal. A status request at or after that time unlocks the recipient automatically without a manual action or a cron job.
+
+For an existing database at the profile-edit revision, apply `supabase/timed_reveal.sql`, then `supabase/poetic_clues.sql` and `supabase/stored_poems.sql`, before releasing the matching frontend. These migrations do not change existing verified organizers or assignments.
 
 ## Tests
 

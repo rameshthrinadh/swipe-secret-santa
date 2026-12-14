@@ -25,6 +25,16 @@ await db.exec(await readFile(new URL('./team_management.sql',import.meta.url),'u
 await db.exec(await readFile(new URL('./admin_gift_cards.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./interest_limit.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('./profile_edit_policy.sql',import.meta.url),'utf8'));
+const timedReveal=await readFile(new URL('./timed_reveal.sql',import.meta.url),'utf8');
+await db.exec(timedReveal);
+await db.exec(timedReveal); // Safe retry preserves the installed function.
+const poeticClues=await readFile(new URL('./poetic_clues.sql',import.meta.url),'utf8');
+await db.exec(poeticClues);
+await db.exec(poeticClues);
+const variants=await q("select swipe_santa.poetic_clue('Coffee and books','PRIVATE-MARKER-842',n::text) as poem from generate_series(1,32) n");
+assert(new Set(variants.rows.map(x=>x.poem)).size>1);
+assert(variants.rows.every(x=>x.poem.includes('\n\n')&&!x.poem.includes('PRIVATE-MARKER-842')));
+
 assert.equal((await q('select claim_hash from swipe_santa.event')).rows[0].claim_hash,null);
 const actor=async(i,role='authenticated')=>{await db.exec('reset role; set role '+role);await q("select set_config('request.jwt.claim.sub',$1,false)",[i?uid(i):''])};
 const call=async(op,p={})=>(await q('select public.swipe_santa_v1($1,$2) as d',[op,JSON.stringify(p)])).rows[0].d;
@@ -126,28 +136,130 @@ await actor(8);assert.equal((await call('status')).profile.interests,'Books, boo
 await call('profile',{...profile(8),interests:'Books, books, COFFEE, Coffee'});
 await call('profile',profile(8));
 await actor(1);
-await call('lock');await assert.rejects(call('set_profile_edit_policy',{allow_profile_edits:false}),/locked/);await assert.rejects(call('set_interest_limit',{max_interests:1}),/locked/);await assert.rejects(call('rename_team',{team_id:teams[0].id,name:'Late rename'}),/locked/);await assert.rejects(call('delete_team',{team_id:teams[0].id}),/locked/);await assert.rejects(call('add_team',{name:'Late team'}),/locked/);await assert.rejects(call('profile',{name:'change'}),/closed/);await call('draw');await assert.rejects(call('draw'),/cannot/);await assert.rejects(call('assignments'),/sealed/);
-const hints=new Map();for(const i of users){
- await actor(i);const s=await call('status');
- assert.equal(s.profile.name,'Member '+i);
- assert.deepEqual(Object.keys(s.match).sort(),['avoid','interests','likes']);
- assert.notEqual(s.match.interests,'Interests '+i);
- assert.notEqual(teamByPlayer.get(i),teamByPlayer.get(Number(s.match.interests.split(' ').at(-1))));hints.set(i,s.match.interests);
- if(i!==1)assert.equal(s.roster,undefined);
+await assert.rejects(call('draw'),/future reveal/);
+assert.equal((await call('status')).phase,'signup');
+const future=new Date(Date.now()+3600000).toISOString();
+await actor(2);
+await assert.rejects(call('draw'),/Organizer/);
+await assert.rejects(call('set_reveal_at',{reveal_at:future}),/Organizer/);
+await assert.rejects(q('select * from swipe_santa.matches'),/permission denied/);
+await assert.rejects(q('select * from swipe_santa.profiles'),/permission denied/);
+await actor(1);
+for (const date of [null,'tomorrow','2027-12-25T10:00:00']) await assert.rejects(call('set_reveal_at',{reveal_at:date}),/valid reveal date/);
+await assert.rejects(call('set_reveal_at',{reveal_at:'2020-01-01T00:00:00Z'}),/future reveal/);
+assert.equal(Date.parse((await call('set_reveal_at',{reveal_at:future})).reveal_at),Date.parse(future));
+await actor(2);
+await call('profile',{...profile(2),likes:'Coffee and my one-off phrase PRIVATE-MARKER-842'});
+await assert.rejects(q("select swipe_santa.poetic_clue('coffee','','example-seed')"),/permission denied/);
+await q('reset role');
+const preserved=async()=>({
+  profiles:(await q("select to_jsonb(p)-'gift_poem' row from swipe_santa.profiles p order by user_id")).rows,
+  event:(await q("select to_jsonb(e)-'reveal_at' row from swipe_santa.event e order by id")).rows,
+  matches:(await q("select * from swipe_santa.matches order by giver")).rows,
+  teams:(await q("select * from swipe_santa.teams order by id")).rows,
+  checkIns:(await q("select * from swipe_santa.check_ins order by user_id")).rows
+});
+const beforeBackfill=await preserved();
+const storedPoems=await readFile(new URL('./stored_poems.sql',import.meta.url),'utf8');
+await db.exec(storedPoems);
+await db.exec(storedPoems);
+assert.deepEqual(await preserved(),beforeBackfill,'Existing cards, event, matches, teams, and check-ins must be unchanged');
+const stored=(await q('select user_id,gift_poem from swipe_santa.profiles')).rows;
+assert.equal(stored.length,users.length);
+assert(stored.every(x=>typeof x.gift_poem==='string' && !x.gift_poem.includes('PRIVATE-MARKER-842')));
+await actor(2);
+assert.equal((await call('status',{include_poems:true})).poems,undefined);
+await assert.rejects(q('select gift_poem from swipe_santa.profiles'),/permission denied/);
+await call('profile',{...profile(2),likes:'Plants and succulents'});
+await q('reset role');
+const changedPoem=(await q('select gift_poem from swipe_santa.profiles where user_id=$1',[uid(2)])).rows[0].gift_poem;
+assert.notEqual(changedPoem,stored.find(x=>x.user_id===uid(2)).gift_poem);
+await actor(2);
+await call('profile',{...profile(2),likes:'Coffee and my one-off phrase PRIVATE-MARKER-842'});
+await actor(1);
+assert.equal((await call('status')).poems,undefined);
+const anonymous=(await call('status',{include_poems:true})).poems;
+assert.equal(anonymous.length,users.length);
+assert(anonymous.every(p=>Object.keys(p).join(',')==='clue'));
+assert.deepEqual(anonymous.map(p=>p.clue).sort(),stored.map(p=>p.gift_poem).sort());
+const result=await call('draw'); // Single organizer action from signup.
+assert.equal(result.phase,'drawn');
+assert.deepEqual(Object.keys(result.match),['clue']);
+assert.equal(result.assignments,undefined);
+await assert.rejects(call('draw'),/cannot/);
+await assert.rejects(call('lock'),/cannot/);
+await assert.rejects(call('set_profile_edit_policy',{allow_profile_edits:false}),/locked/);
+await assert.rejects(call('set_interest_limit',{max_interests:1}),/locked/);
+await assert.rejects(call('rename_team',{team_id:teams[0].id,name:'Late rename'}),/locked/);
+await assert.rejects(call('delete_team',{team_id:teams[0].id}),/locked/);
+await assert.rejects(call('add_team',{name:'Late team'}),/locked/);
+await assert.rejects(call('profile',{name:'change'}),/closed/);
+await assert.rejects(call('assignments'),/sealed/);
+await assert.rejects(call('reveal',{now:'2099-01-01T00:00:00Z'}),/sealed/);
+await assert.rejects(call('set_reveal_at',{reveal_at:future}),/locked/);
+// Inspect raw RPC responses under participant and organizer roles, not the DOM.
+const poems=new Map();
+for(const i of users){
+ await actor(i);
+ for(const op of ['status','check_in']){
+  const s=await call(op,{reveal_at:'2020-01-01T00:00:00Z',now:'2099-01-01T00:00:00Z'});
+  assert.equal(s.phase,'drawn');assert.equal(s.profile.name,'Member '+i);
+  assert.deepEqual(Object.keys(s.match),['clue']);
+  assert.match(s.match.clue,/^[A-Za-z]/);
+  assert(s.match.clue.split('\n').length>=2);
+  assert(!s.match.clue.includes('PRIVATE-MARKER-842'));
+  assert.equal(s.assignments,undefined);
+  if(poems.has(i))assert.equal(s.match.clue,poems.get(i));
+  poems.set(i,s.match.clue);
+  if(i!==1){
+   assert.equal(s.roster,undefined);assert.equal(s.pending_roster,undefined);
+   for(const other of users.filter(x=>x!==i)){
+    assert(!JSON.stringify(s).includes('Member '+other));
+    assert(!JSON.stringify(s).includes('Interests '+other));
+   }
+  }
+ }
 }
-assert.equal(new Set(hints.values()).size,5);
 await actor(2);await assert.rejects(call('reveal'),/Organizer/);
-await actor(1);await call('reveal');
+// Legacy draws may schedule once without rerunning. They are fail-closed until set.
+await q('reset role');
+const original=(await q('select count(*)::int n from swipe_santa.matches')).rows[0].n;
+assert.equal(original,users.length);
+await q('update swipe_santa.event set reveal_at=null');
+await actor(1);
+assert.deepEqual(Object.keys((await call('status')).match),['clue']);
+await assert.rejects(call('assignments'),/sealed/);
+await call('set_reveal_at',{reveal_at:future});
+await assert.rejects(call('set_reveal_at',{reveal_at:future}),/locked/);
+// Simulate time elapsing without a browser or admin reveal action.
+await q('reset role');
+await q("update swipe_santa.event set reveal_at=clock_timestamp()-interval '1 second'");
+await actor(1);
+assert.equal((await call('status')).phase,'revealed');
+await assert.rejects(call('set_reveal_at',{reveal_at:future}),/locked/);
+const named=(await call('status',{include_poems:true})).poems;
+assert(named.every(p=>p.name&&p.clue&&!('giver' in p)));
+assert.deepEqual(named.map(p=>p.name).sort(),users.map(i=>'Member '+i).sort());
+for(const entry of named){
+ const id=Number(entry.name.split(' ').at(-1));
+ assert.equal(entry.clue,stored.find(x=>x.user_id===uid(id)).gift_poem);
+}
 const pairs=(await call('assignments')).assignments;
-assert.equal(pairs.length,5);
-assert.equal(new Set(pairs.map(x=>x.recipient)).size,5);
+assert.equal(pairs.length,users.length);
+assert.equal(new Set(pairs.map(x=>x.recipient)).size,users.length);
 for(let index=0;index<pairs.length;index++){
- const p=pairs[index];
+ const p=pairs[index], giver=users[index], recipient=Number(p.recipient.split(' ').at(-1));
  assert.deepEqual(Object.keys(p).sort(),['giver','recipient']);
- assert.equal(p.giver,'Member '+users[index]);
- assert.equal(p.recipient,hints.get(users[index]).replace('Interests','Member'));
+ assert.equal(p.giver,'Member '+giver);
+ assert.notEqual(teamByPlayer.get(giver),teamByPlayer.get(recipient));
+ await actor(giver);const s=await call('status');
+ assert.equal(s.match.name,p.recipient);
+ assert.equal(s.match.interests,'Interests '+recipient);
+ assert.equal(poems.get(giver),stored.find(x=>x.user_id===uid(recipient)).gift_poem);
+ if(recipient===2)assert.match(s.match.likes,/PRIVATE-MARKER-842/);
+ assert.deepEqual(Object.keys(s.match).sort(),['avoid','interests','likes','name']);
+ assert.equal(s.assignments,undefined);
 }
 await actor(2);await assert.rejects(call('assignments'),/Organizer/);
-for(const i of users){await actor(i);const s=await call('status');assert.equal(s.match.name,hints.get(i).replace('Interests','Member'));assert.equal(s.match.email,undefined);assert.equal(s.assignments,undefined);}
-console.log('PASS: company verification, verified organizer allowlist, isolated roster, no direct table access, signup, team creation, unbalanced roster rejection, unique cross-team draw, irreversible lock, anonymous hints, per-giver reveal, organizer-only assignments after reveal');
+console.log('PASS: role isolation, profile settings, atomic cross-team assignment, only stored anonymous poems before reveal, legacy draw scheduling, automatic reveal and per-giver access.');
 await db.close();
