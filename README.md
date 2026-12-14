@@ -25,7 +25,7 @@ No live deployment settings, privileged keys, or participant data are included.
 
 Organizers can add and rename teams before lock, and delete teams that have no signups.
 
-The organizer’s Teammates tab lists saved gift cards and participants who signed in to Secret Santa but have not saved a card. This does not import users from other apps sharing the same Supabase project. **Export CSV** downloads the current filtered teammate list for Excel or another spreadsheet editor; it does not include poems, matches, or recipient data.
+The organizer’s Teammates tab lists saved gift cards and participants who signed in to Secret Santa but have not saved a card. This does not import users from other apps sharing the same Supabase project. **Export CSV** downloads the current filtered teammate list for Excel or another spreadsheet editor; it includes each teammate’s saved poem, but not matches or recipient data.
 
 Organizers can set a maximum number of unique interests in Settings. A blank value keeps the exchange uncapped.
 
