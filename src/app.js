@@ -5,6 +5,7 @@ import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv } from './roster-export.js';
 import { summaryMarkup } from './gift-summary.js';
+import { animateMysteryLetter } from './mystery-letter.js';
 import { swapPreview, swapComparisonMarkup, compatibleSwaps } from './recipient-swap.js';
 
 // Let Supabase use browser storage so sign-in survives closing a tab.
@@ -20,9 +21,11 @@ function openGiftSection(mode){
   if(!window.confirm('Leave without saving your gift clues?'))return;
   dirty=false;
  }
+ const animate=mode==='recipient'&&(!mail.open||mailMode!==mode);
  mailMode=mode;
  note('',false);render();
  if(!mail.open)mail.showModal();
+ if(animate)animateMysteryLetter(mail,reduce);
  refresh();
 }
 el('openMail').addEventListener('click',()=>openGiftSection('exchange'));

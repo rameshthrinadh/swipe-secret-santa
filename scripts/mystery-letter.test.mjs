@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {animateMysteryLetter} from '../src/mystery-letter.js';
+let stage,appends=0,removed=0;
+const classNames=new Set();
+const dialog={open:true,classList:{add:x=>classNames.add(x),remove:x=>classNames.delete(x)},addEventListener(){},removeEventListener(){},ownerDocument:{createElement:()=>({setAttribute(k,v){this[k]=v;},addEventListener(k,cb){this[k]=cb;},remove(){removed++;}})},append(el){stage=el;appends++}};
+animateMysteryLetter(dialog,true); assert.equal(appends,0);
+dialog.open=false; animateMysteryLetter(dialog,false); assert.equal(appends,0);
+dialog.open=true; animateMysteryLetter(dialog,false); assert.equal(appends,1);
+assert.equal(stage['aria-hidden'],'true');assert(classNames.has('mysteryOpening'));
+assert.match(stage.innerHTML,/mysterySlip/);
+assert.equal((stage.innerHTML.match(/mysteryConfetti/g)??[]).length,14);
+stage.animationend({target:stage,animationName:'mystery-stage'}); assert.equal(removed,1);assert(!classNames.has('mysteryOpening'));
+console.log('PASS: mystery letter animation opens the envelope, launches confetti, and respects reduced motion.');
