@@ -150,9 +150,9 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .swapComparison{border:1px solid rgba(248,230,186,.3);border-radius:1rem;padding:1rem;margin:.35rem 0;background:rgba(12,28,43,.7)}.swapComparison h4{margin:0 0 .7rem}.swapComparison table{min-width:0;width:100%;table-layout:fixed}.swapComparison th,.swapComparison td{white-space:normal;overflow-wrap:anywhere;padding:.55rem .6rem}.swapComparison .swapNew{background:rgba(245,204,120,.12);color:#ffe0a1;font-weight:700}.swapComparison p{margin:.6rem 0 0}
 
 
-/* The flight follows a couple of uneven gusts; it ends on a real, keyboard-accessible seal. */
-.mysteryIntro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 42%,#182c40 0%,#101d30 58%,#081525 100%);animation:mystery-scene-in 240ms ease both;color:#ffecd0}
-.mysteryLanding{position:relative;width:clamp(165px,31vw,224px);aspect-ratio:1.55;z-index:2;perspective:850px;animation:mystery-windflight 1.78s linear both}
+/* Keep the snowy village in view during the flight and while reading. */
+.mysteryIntro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 51%,#0e1e3290 0%,#0e1e3230 34%,transparent 66%);animation:mystery-scene-in 240ms ease both;color:#ffecd0}
+.mysteryLanding{position:relative;width:clamp(165px,31vw,224px);aspect-ratio:1.55;z-index:2;perspective:850px;animation:mystery-windflight 2.16s cubic-bezier(.15,.54,.21,1) both}.mysteryLanding.mysteryCustomFlight{animation:none}
 .mysteryTilter{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform 180ms ease-out}
 .mysteryEnvelopeBack,.mysteryEnvelopeFront,.mysteryFlap{position:absolute;inset:0;border-radius:8px}
 .mysteryEnvelopeBack{background:#c8a276;box-shadow:0 14px 24px #050f1b88,0 2px 5px #050f1bba;z-index:1}
@@ -188,13 +188,8 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @keyframes mystery-scene-in{from{opacity:0}to{opacity:1}}
 @keyframes mystery-fade-away{0%,42%{opacity:1}100%{opacity:0}}
 @keyframes mystery-windflight{
- 0%{opacity:0;transform:translate3d(56vw,-49vh,0) rotate(35deg) rotateY(55deg) scale(.38);animation-timing-function:cubic-bezier(.24,.05,.52,1)}
- 17%{opacity:1;transform:translate3d(33vw,-29vh,0) rotate(22deg) rotateY(-16deg) scale(.58);animation-timing-function:ease-in-out}
- 35%{transform:translate3d(16vw,-33vh,0) rotate(-17deg) rotateX(22deg) scale(.68);animation-timing-function:cubic-bezier(.4,0,.73,.75)}
- 57%{transform:translate3d(-12vw,-12vh,0) rotate(-29deg) rotateY(15deg) scale(.92);animation-timing-function:ease-out}
- 73%{transform:translate3d(-7vw,2vh,0) rotate(10deg) rotateX(-11deg) scale(1.02);animation-timing-function:ease-in-out}
- 88%{transform:translate3d(7px,-5px,0) rotate(-4deg) scale(1);animation-timing-function:ease-out}
- 100%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+ from{opacity:0;transform:translate3d(53vw,-49vh,0) rotate(28deg) rotateY(25deg) scale(.52)}
+ to{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
 }
 @keyframes mystery-air{0%{opacity:0;transform:translateX(12vw) rotate(-20deg)}22%{opacity:1}100%{opacity:0;transform:translate(-78vw,27vh) rotate(-14deg)}}
 @keyframes mystery-flap{from{transform:rotateX(0)}to{transform:rotateX(-172deg)}}
@@ -204,3 +199,10 @@ select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @keyframes mystery-card-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mystery-text-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.mysteryIntro{display:none}.mysteryOpening #app{visibility:visible}.mysteryReading #app>.letterPaper,.mysteryReading #app>.letterPaper>*,.mysteryReading #app>.sealedNote,.mysteryReading #app>.gift{animation:none}}
+
+#mailDialog.mysteryMatchMode::backdrop{background:#08182950;backdrop-filter:none}
+#mailDialog.mysteryOpening::backdrop{background:transparent;backdrop-filter:none}
+#mailDialog.mysteryOpening:not(.mysteryReading){background:transparent;border-color:transparent;box-shadow:none}
+#mailDialog.mysteryOpening:not(.mysteryReading)>:not(.mysteryIntro){opacity:0}
+.mysteryHint{font-weight:600;text-shadow:0 2px 6px #071522,0 0 12px #071522}
+.mysterySkip{background:#102033bb}
