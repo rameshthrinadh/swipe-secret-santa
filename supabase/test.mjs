@@ -164,6 +164,31 @@ const storedPoems=await readFile(new URL('./stored_poems.sql',import.meta.url),'
 await db.exec(storedPoems);
 await db.exec(storedPoems);
 assert.deepEqual(await preserved(),beforeBackfill,'Existing cards, event, matches, teams, and check-ins must be unchanged');
+const easyClues=await readFile(new URL('./plain_language_poems.sql',import.meta.url),'utf8');
+await db.exec(easyClues);
+assert.deepEqual(await preserved(),beforeBackfill,'Clue refresh must leave existing cards, teams, matches and event untouched');
+const firstRefresh=(await q('select user_id,gift_poem from swipe_santa.profiles order by user_id')).rows;
+await db.exec(easyClues);
+assert.deepEqual((await q('select user_id,gift_poem from swipe_santa.profiles order by user_id')).rows,firstRefresh);
+const example=async(interests,wish,seed='sample')=>(await q('select swipe_santa.poetic_clue($1,$2,$3) as clue',[interests,wish,seed])).rows[0].clue;
+const clearClue=await example('Reading, Badminton, Coffee','A bookmark, a mug, or chocolate. PRIVATE-MARKER-842');
+assert.match(clearClue,/reading, coffee, badminton/);
+assert.match(clearClue,/I’d love a bookmark, a mug or chocolates/);
+assert(!clearClue.includes('PRIVATE-MARKER-842'));
+for(const blank of ['',null,'   ','\n','n/a','Nothing specific','Surprise me']) {
+  assert.match(await example('Reading',blank),/Surprise me with anything inspired by my interests/);
+}
+assert.match(await example('',null),/No wish list from me/);
+assert.match(await example('Music','Something floral and woody'),/a floral or woody fragrance/);
+assert.match(await example('Art','Tabel lamp'),/a small lamp/);
+assert.match(await example('Reading','Any thing is fine!'),/Surprise me with anything inspired by my interests/);
+const negatives=await example('Gaming','No chocolate, a mug, not coffee');
+assert.match(negatives,/I’d love a mug/);
+assert(!/chocolate|coffee/.test(negatives));
+assert(!(await example('Gaming','me+coffee@private.test')).includes('coffee'));
+const variantsNow=await Promise.all(Array.from({length:12},(_,i)=>example('Reading','bookmarks',String(i))));
+assert(new Set(variantsNow).size>1);
+console.log('PASS: clear gift clues, no-wish-list fallback, stable variation and privacy-preserving backfill.');
 const stored=(await q('select user_id,gift_poem from swipe_santa.profiles')).rows;
 assert.equal(stored.length,users.length);
 assert(stored.every(x=>typeof x.gift_poem==='string' && !x.gift_poem.includes('PRIVATE-MARKER-842')));

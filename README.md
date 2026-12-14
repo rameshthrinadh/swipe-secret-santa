@@ -14,7 +14,7 @@ The winter village runs without any backend setup. The gift exchange needs your 
 
 1. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SANTA_COMPANY_DOMAIN` in the build environment. Never put a service-role key in the frontend.
 2. Replace `company.example.com` in the SQL files with your Google Workspace domain (including the escaped company[.]example[.]com patterns in SQL). In `supabase/organizer_account.sql`, `supabase/revealed_assignments.sql`, `supabase/cross_team_draw.sql`, and `supabase/team_management.sql`, replace the example organizer email with the verified Google address of your organizer.
-3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`, `timed_reveal.sql`, `poetic_clues.sql`, `stored_poems.sql`, `organizer_named_poems.sql`.
+3. Apply the SQL files in this order: `install.sql`, `organizer_account.sql`, `revealed_assignments.sql`, `cross_team_draw.sql`, `team_management.sql`, `admin_gift_cards.sql`, `interest_limit.sql`, `profile_edit_policy.sql`, `timed_reveal.sql`, `poetic_clues.sql`, `stored_poems.sql`, `organizer_named_poems.sql`, `plain_language_poems.sql`.
 4. Enable the Google provider in Supabase Auth, and add your site's exact root URL to the allowed redirect URLs. Then rebuild with `npm run build` and serve or deploy `dist/`.
 
 ## Deploy on Vercel
@@ -33,9 +33,9 @@ Organizers can turn off editing after the first gift-card save in Settings. Exis
 
 Before drawing, save the **Recipient reveal date and time (IST)** in Organizer → Settings. Press **Assign gifts** in Overview to close signups and run the one-time randomized cross-team draw. The reveal time is locked after assignment. An existing draw without a reveal time can set it once. Already revealed events stay revealed.
 
-Participants use **My gift recipient** on the homepage. Before the scheduled time the server returns only a short, anonymous verse. It withholds raw answers, identity fields, and organizer pairings. Each saved gift card has one stored poem generated from its interests and wish list. Existing cards are backfilled. Organizer → Teammates shows the poem under the author’s gift card, including before reveal. Only organizers receive this author mapping. Organizer → Poems remains an unlabeled preview before reveal. Participant recipient names and assignment pairs are still withheld until reveal. A status request at or after that time unlocks the recipient automatically without a manual action or a cron job.
+Participants use **My gift recipient** on the homepage. Before the scheduled time the server returns only a short, anonymous verse. It withholds raw answers, identity fields, and organizer pairings. Each saved gift card has one stored poem generated from its interests and wish list, using plain category names rather than the raw answers. If there is no wish list, the poem suggests a gift inspired by their interests. Existing cards are backfilled. Organizer → Teammates shows the poem under the author’s gift card, including before reveal. Only organizers receive this author mapping. Organizer → Poems remains an unlabeled preview before reveal. Participant recipient names and assignment pairs are still withheld until reveal. A status request at or after that time unlocks the recipient automatically without a manual action or a cron job.
 
-For an existing database at the profile-edit revision, apply `supabase/timed_reveal.sql`, then `supabase/poetic_clues.sql` `supabase/stored_poems.sql`, and `supabase/organizer_named_poems.sql`, before releasing the matching frontend. These migrations do not change existing verified organizers or assignments.
+For an existing database at the profile-edit revision, apply `supabase/timed_reveal.sql`, then `supabase/poetic_clues.sql` `supabase/stored_poems.sql`, `supabase/organizer_named_poems.sql`, and `supabase/plain_language_poems.sql`, before releasing the matching frontend. These migrations do not change existing verified organizers or assignments.
 
 ## Tests
 
