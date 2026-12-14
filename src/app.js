@@ -5,6 +5,7 @@ import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv } from './roster-export.js';
 import { summaryMarkup } from './gift-summary.js';
+import { swapPreview, compatibleSwaps } from './recipient-swap.js';
 
 // Let Supabase use browser storage so sign-in survives closing a tab.
 const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
@@ -54,6 +55,7 @@ const money=n=>n?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',
 const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().slice(0,16):'';
 const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
+let swapFeedback='';
 let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentVersion=null, assignmentPending=false, assignmentError=false;
 let profileNeedsConfirmation=false;
 let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null, teammateEdit=null, bulkGender=false;
@@ -93,6 +95,7 @@ async function change(op,payload={},message=''){
   const next=await act(op,payload);
   if(request!==revision)return;
   if(op==='profile'){await flyLetter(mail,reduce);if(request!==revision)return;profileNeedsConfirmation=false}
+  if(op==='swap_recipients')swapFeedback=message;
   data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null;if(op==='edit_teammate')teammateEdit=null;if(op==='bulk_teammate_gender')bulkGender=false;if(op==='swap_recipients'||op==='reshuffle'){assignments=null;assignmentVersion=null}}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
  }catch(e){
   if(request===revision){
@@ -100,7 +103,10 @@ async function change(op,payload={},message=''){
    if(op==='profile'&&e.message==='Your gift card is saved and editing is turned off.'){
     try{const latest=await act('status');if(request===revision){data=latest;dirty=false;render()}}catch{}
    }
-   if(request===revision)note(e.message||'That didn’t work. Try again.',isAdmin);
+   if(request===revision){
+    note(e.message||'That didn’t work. Try again.',isAdmin);
+    if(op==='swap_recipients'&&el('swapStatus'))el('swapStatus').textContent=e.message||'Swap failed. Refresh assignments and try again.';
+   }
   }
  }
  finally{if(request===revision){working=false;enableActions(false);if(isAdmin&&op==='add_team'&&!adminDirty)renderOrganizer(data)}}
@@ -360,7 +366,7 @@ function renderOrganizer(d){
    if(twoDates&&d.phase==='drawn'){
     if(assignmentVersion)h+='<div class="sealedNote"><strong>Reshuffle the draw</strong><p>'+(pendingWithoutTeam?'Set teams for '+pendingWithoutTeam+' pending teammate'+(pendingWithoutTeam===1?'':'s')+' in Teammates first.':d.clues_visible?'Replaces the current pairings and updates the clues gifters already see. Tell the team before reshuffling.':'Creates a new cross-team draw and includes pending teammates with a team.')+'</p><button type="button" class="quiet" id="reshuffleDraw"'+(pendingWithoutTeam?' disabled':'')+'>Reshuffle assignments</button></div>';
     const opts='<option value="">Choose a gifter</option>'+assignments.map(x=>'<option value="'+safe(x.giver_id)+'">'+safe(x.giver)+' → '+safe(x.recipient)+'</option>').join('');
-    h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First assignment<select name="first_giver" required>'+opts+'</select></label><label>Second assignment<select name="second_giver" required>'+opts+'</select></label><small class="muted">Both new pairs must still be across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><div><button class="button primary">Swap recipients</button></div></form>';
+    h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First gifter<select name="first_giver" required>'+opts+'</select></label><label>Second gifter<select name="second_giver" required disabled><option value="">Choose a compatible gifter</option></select></label><small class="muted">The second list only shows swaps that keep both pairings across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><p id="swapPreview" aria-live="polite"></p><p id="swapStatus" role="status">'+safe(swapFeedback)+'</p><div><button class="button primary" id="confirmSwap" aria-disabled="true">Swap recipients</button></div></form>';
    }
    h+='<div class="tableScroll"><table><caption class="srOnly">Gift assignments</caption><thead><tr><th scope="col">Gifter</th><th scope="col">Recipient</th></tr></thead><tbody>'+assignments.map(pair=>'<tr><th scope="row">'+safe(pair.giver)+'</th><td>'+safe(pair.recipient)+'</td></tr>').join('')+'</tbody></table></div>';
   }
@@ -387,13 +393,31 @@ function renderOrganizer(d){
   if(!window.confirm(live?'Replace the current assignments? Gift clues are already visible and will change. Tell the team before you continue.':'Replace the current assignments with a new cross-team draw?'))return;
   change('reshuffle',{draw_version:assignmentVersion,confirm_reshuffle:true,confirm_live_reshuffle:live},'Assignments reshuffled. Reveal dates are unchanged.');
  });
- el('swapForm')?.addEventListener('input',()=>adminDirty=true);
+ const swapForm=el('swapForm');
+ if(swapForm){
+  const firstSelect=swapForm.elements.namedItem('first_giver'),secondSelect=swapForm.elements.namedItem('second_giver');
+  const paintSwap=()=>{
+   const first=assignments?.find(x=>x.giver_id===firstSelect.value),second=assignments?.find(x=>x.giver_id===secondSelect.value);
+   const preview=swapPreview(first,second);
+   el('confirmSwap').setAttribute('aria-disabled',String(!preview));
+   el('swapPreview').textContent=preview||(!first?'Pick the first gifter to see valid swaps.':secondSelect.disabled?'No valid cross-team swaps for this gifter.':'Pick a second gifter to preview the new pairings.');
+  };
+  firstSelect.addEventListener('change',()=>{
+   adminDirty=true;swapFeedback='';el('swapStatus').textContent='';
+   const first=assignments?.find(x=>x.giver_id===firstSelect.value),choices=compatibleSwaps(first,assignments);
+   secondSelect.replaceChildren(new Option('Choose a compatible gifter',''),...choices.map(x=>new Option(x.giver+' → '+x.recipient,x.giver_id)));
+   secondSelect.disabled=!choices.length;
+   paintSwap();
+  });
+  secondSelect.addEventListener('change',()=>{adminDirty=true;swapFeedback='';el('swapStatus').textContent='';paintSwap()});
+  paintSwap();
+ }
  submit('swapForm',p=>{
-  const x=assignments?.find(q=>q.giver_id===p.first_giver),y=assignments?.find(q=>q.giver_id===p.second_giver);
-  if(!x||!y||x===y){note('Choose two different gifters.',true);return}
-  if(x.giver_id===y.recipient_id||y.giver_id===x.recipient_id||x.giver_team===y.recipient_team||y.giver_team===x.recipient_team){note('This swap would assign someone to themselves or a teammate.',true);return}
-  if(!window.confirm('Swap recipients for '+x.giver+' and '+y.giver+'?'+(d.clues_visible?' Their clues will change. Please tell both gifters.':'')))return;
-  change('swap_recipients',{first_giver:x.giver_id,second_giver:y.giver_id,first_recipient:x.recipient_id,second_recipient:y.recipient_id,confirm_live_swap:d.clues_visible===true},'Recipients swapped.');
+  const first=assignments?.find(q=>q.giver_id===p.first_giver),second=assignments?.find(q=>q.giver_id===p.second_giver);
+  const preview=swapPreview(first,second);
+  if(!preview){el('swapStatus').textContent='Choose two compatible gifters.';return}
+  if(!window.confirm(preview+(d.clues_visible?' Their visible clues will change. Please tell both gifters.':' Confirm the swap?')))return;
+  change('swap_recipients',{first_giver:first.giver_id,second_giver:second.giver_id,first_recipient:first.recipient_id,second_recipient:second.recipient_id,confirm_live_swap:d.clues_visible===true},'Swap saved. '+preview);
  });
  click('goSettings',()=>selectAdminTab('settings',true));
  click('goTeams',()=>selectAdminTab('teams',true));

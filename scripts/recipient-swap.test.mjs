@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {canSwap,compatibleSwaps,swapPreview} from '../src/recipient-swap.js';
+const a={giver_id:'a',giver:'A',giver_team:'x',recipient_id:'b',recipient:'B',recipient_team:'y'};
+const b={giver_id:'c',giver:'C',giver_team:'x',recipient_id:'d',recipient:'D',recipient_team:'z'};
+const teammate={...b,recipient_team:'x'};
+const self={...b,recipient_id:'a'};
+assert.deepEqual(compatibleSwaps(a,[a,teammate,self,b]),[b]);
+assert.equal(canSwap(a,{...b,giver_team:null}),false);
+assert.equal(swapPreview(a,b),'A → D; C → B.');
+assert.equal(swapPreview(a,self),'');
+assert.deepEqual(compatibleSwaps(null,[a,b]),[]);
+console.log('PASS: swap picker filters invalid pairs and previews both replacement recipients.');
