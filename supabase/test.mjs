@@ -154,7 +154,7 @@ await assert.rejects(q("select swipe_santa.poetic_clue('coffee','','example-seed
 await q('reset role');
 const preserved=async()=>({
   profiles:(await q("select to_jsonb(p)-'gift_poem' row from swipe_santa.profiles p order by user_id")).rows,
-  event:(await q("select to_jsonb(e)-'reveal_at' row from swipe_santa.event e order by id")).rows,
+  event:(await q("select to_jsonb(e)-'reveal_at'-'clue_style' row from swipe_santa.event e order by id")).rows,
   matches:(await q("select * from swipe_santa.matches order by giver")).rows,
   teams:(await q("select * from swipe_santa.teams order by id")).rows,
   checkIns:(await q("select * from swipe_santa.check_ins order by user_id")).rows
@@ -211,6 +211,15 @@ await q('reset role');
 const namedOrganizerPoems=await readFile(new URL('./organizer_named_poems.sql',import.meta.url),'utf8');
 await db.exec(namedOrganizerPoems);
 await db.exec(namedOrganizerPoems);
+const eventBeforeStyle=(await q("select to_jsonb(e) as event from swipe_santa.event e")).rows;
+const summaryMigration=await readFile(new URL('./gift_summary.sql',import.meta.url),'utf8');
+await db.exec(summaryMigration);
+await db.exec(summaryMigration);
+assert.deepEqual((await q("select to_jsonb(e)-'clue_style' as event from swipe_santa.event e")).rows,eventBeforeStyle);
+assert.deepEqual(await preserved(),beforeBackfill);
+const summaryFixture=(await q("select swipe_santa.gift_summary('Coffee and Badminton, Member 2','a sunset lamp or an iPhone 17 Pro case, no chocolates, PRIVATE-MARKER-842') as summary")).rows[0].summary;
+assert.deepEqual(summaryFixture,{interests:['coffee','badminton'],gifts:['sunset lamp','iPhone 17 Pro case']});
+assert.deepEqual((await q("select swipe_santa.gift_summary('Books','  ') as summary")).rows[0].summary,{interests:['reading'],gifts:[]});
 await actor(1);
 const namedBeforeDraw=(await call('status')).roster;
 assert.equal(namedBeforeDraw.length,users.length);
@@ -261,7 +270,32 @@ for(const i of users){
   }
  }
 }
-await actor(2);await assert.rejects(call('reveal'),/Organizer/);
+await actor(2);
+await assert.rejects(call('reveal'),/Organizer/);
+await assert.rejects(call('set_clue_style',{clue_style:'summary'}),/Organizer/);
+await assert.rejects(q("select swipe_santa.gift_summary('coffee','')"),/permission denied/);
+assert.deepEqual(Object.keys((await call('status',{clue_style:'summary'})).match),['clue']);
+await actor(1);
+assert.equal((await call('status')).clue_style,'poem');
+await assert.rejects(call('set_clue_style',{clue_style:'raw'}),/Choose Poem/);
+const styleChange=await call('set_clue_style',{clue_style:'summary'});
+assert.equal(styleChange.clue_style,'summary');
+assert.deepEqual(Object.keys(styleChange.match),['summary']);
+assert.equal(styleChange.assignments,undefined);
+for(const i of users.filter(x=>x!==1)){
+ await actor(i);
+ for(const op of ['status','check_in']){
+  const x=await call(op,{clue_style:'poem'});
+  assert.deepEqual(Object.keys(x.match),['summary']);
+  assert.deepEqual(Object.keys(x.match.summary).sort(),['gifts','interests']);
+  assert.equal(x.roster,undefined);
+  assert.equal(x.assignments,undefined);
+  assert(!JSON.stringify(x.match).match(/Member |PRIVATE-MARKER|Likes |example|Interests |Avoid /));
+ }
+}
+await actor(1);
+assert.deepEqual((await call('set_clue_style',{clue_style:'poem'})).match,{clue:poems.get(1)});
+console.log('PASS: organizer-only clue settings, specific gift summaries, and no identity leaks before reveal.');
 // Legacy draws may schedule once without rerunning. They are fail-closed until set.
 await q('reset role');
 const original=(await q('select count(*)::int n from swipe_santa.matches')).rows[0].n;

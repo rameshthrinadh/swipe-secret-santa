@@ -4,6 +4,7 @@ import { url, key, companyDomain } from './config.js';
 import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv } from './roster-export.js';
+import { summaryMarkup } from './gift-summary.js';
 
 // Let Supabase use browser storage so sign-in survives closing a tab.
 const auth = url && key ? createClient(url,key,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
@@ -142,7 +143,10 @@ function render(){
   else h+='<h3>No saved gift card.</h3><p>The signup list is closed.</p>';
  }
  }else if(d.phase==='drawn'&&p){
-  if(typeof m?.clue==='string'&&m.clue.trim()){
+  if(m?.summary){
+   mail.classList.add('letterMode');
+   h+=summaryMarkup(m.summary);
+  }else if(typeof m?.clue==='string'&&m.clue.trim()){
    mail.classList.add('letterMode');
    h+='<article class="letterPaper" aria-label="Anonymous gift clues">'+letterHeading('A CLUE FROM YOUR RECIPIENT')+m.clue.split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you,<br><strong>Your mystery teammate</strong></p></article>';
   }
@@ -328,11 +332,12 @@ function renderOrganizer(d){
  }
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
-  if(['setup','signup','locked'].includes(d.phase)||(d.phase==='drawn'&&!d.reveal_at))h+='<form id="revealForm" class="form organizerForm"><label>Recipient reveal date and time (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Names and gift clues unlock automatically then. The time locks when gifts are assigned.</small><div><button class="button primary">Save reveal time</button></div></form><hr>';
+  if(['poem','summary'].includes(d.clue_style))h+='<form id="clueStyleForm" class="form organizerForm"><label>What gifters see before reveal<select name="clue_style" required><option value="poem"'+(d.clue_style==='poem'?' selected':'')+'>Poem</option><option value="summary"'+(d.clue_style==='summary'?' selected':'')+'>Gift summary</option></select></label><small class="muted">Choose a short poem or a list of interests and gift ideas. Names stay hidden until the reveal. You can switch formats after the draw.</small><div><button class="button primary">Save clue format</button></div></form><hr>';
+  if(['setup','signup','locked'].includes(d.phase)||(d.phase==='drawn'&&!d.reveal_at))h+='<form id="revealForm" class="form organizerForm"><label>Recipient reveal date and time (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Names and full gift details unlock automatically then. The time locks when gifts are assigned.</small><div><button class="button primary">Save reveal time</button></div></form><hr>';
   else h+='<p>Recipient reveal: '+safe(date(d.reveal_at)||'Already revealed')+'.</p>';
   if(d.phase==='setup'||d.phase==='signup')h+='<p>Set the budget and dates. No one likes a mystery deadline.</p><form id="configure" class="form organizerForm"><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="'+safe(d.budget)+'"></label><label>Signup cutoff (IST)<input type="datetime-local" name="signup_at" required value="'+safe(localDate(d.signup_at))+'"></label><label>Gift exchange (IST)<input type="datetime-local" name="exchange_at" required value="'+safe(localDate(d.exchange_at))+'"></label><div><button class="button primary">'+(d.phase==='setup'?'Open signups':'Save settings')+'</button></div></form>';
   if(d.phase==='setup'||d.phase==='signup')h+='<hr><form id="interestLimitForm" class="form organizerForm"><label>Maximum interests per teammate<input type="number" inputmode="numeric" name="max_interests" min="1" max="150" step="1" placeholder="No limit" value="'+safe(d.max_interests??'')+'"></label><small class="muted">Leave blank for no limit. Counts chips and typed interests together. Existing cards stay saved.</small><div><button class="button primary">Save interest limit</button></div></form>';
-  else h+='<p>Settings are locked now that signups have closed.</p>'+summary+'<p>Maximum interests: '+safe(d.max_interests??'No limit')+'</p>';
+  else h+='<p>Signup settings are locked now that signups have closed.</p>'+summary+'<p>Maximum interests: '+safe(d.max_interests??'No limit')+'</p>';
   if(d.phase==='setup'||d.phase==='signup')h+='<hr><form id="profileEditPolicy" class="form organizerForm"><label class="profilePolicyToggle"><input type="checkbox" name="allow_profile_edits"'+(d.allow_profile_edits!==false?' checked':'')+'> Allow teammates to edit after saving</label><small class="muted">Turn this off to make saved cards read-only. This includes cards that are already saved.</small><div><button class="button primary">Save editing setting</button></div></form>';
 
  }
@@ -369,6 +374,8 @@ function renderOrganizer(d){
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
  el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
  submit('interestLimitForm',p=>change('set_interest_limit',{max_interests:p.max_interests===''?null:Number(p.max_interests)},'Interest limit saved.'));
+ el('clueStyleForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('clueStyleForm',p=>change('set_clue_style',{clue_style:p.clue_style},'Clue format saved.'));
  el('revealForm')?.addEventListener('input',()=>adminDirty=true);
  submit('revealForm',p=>{try{change('set_reveal_at',{reveal_at:indianIso(p.reveal_at)},'Reveal time saved.')}catch{note('Enter a valid reveal date and time.',true)}});
  el('configure')?.addEventListener('input',()=>adminDirty=true);
