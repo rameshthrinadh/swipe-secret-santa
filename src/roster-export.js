@@ -13,6 +13,6 @@ function cell(value){
 
 export function rosterCsv(people,formatDate=v=>v){
  const header=['Name','Work email','Team','Gift card status','Interests','Gifts they’d love','Things to avoid','Clue poem','Recorded (IST)'];
- const rows=people.map(p=>[p.name,p.email,p.team,p.saved?'Saved':'Pending',p.saved?p.interests:'',p.saved?p.likes:'',p.saved?p.avoid:'',p.saved?p.gift_poem:'',p.joined_at?formatDate(p.joined_at):'']);
+ const rows=people.map(p=>[p.name,p.email,p.team,p.included_without_clues?'Included without clues':p.saved?'Saved':'Pending',p.saved?p.interests:'',p.saved?p.likes:'',p.saved?p.avoid:'',p.saved?p.gift_poem:'',p.joined_at?formatDate(p.joined_at):'']);
  return '\ufeff'+[header,...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }

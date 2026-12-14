@@ -54,7 +54,7 @@ const money=n=>n?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',
 const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().slice(0,16):'';
 const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
-let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentPending=false, assignmentError=false;
+let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentVersion=null, assignmentPending=false, assignmentError=false;
 let profileNeedsConfirmation=false;
 let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null, teammateEdit=null, bulkGender=false;
 const interestOptions=suggestedInterests;
@@ -93,7 +93,7 @@ async function change(op,payload={},message=''){
   const next=await act(op,payload);
   if(request!==revision)return;
   if(op==='profile'){await flyLetter(mail,reduce);if(request!==revision)return;profileNeedsConfirmation=false}
-  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null;if(op==='edit_teammate')teammateEdit=null;if(op==='bulk_teammate_gender')bulkGender=false;if(op==='swap_recipients')assignments=null}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
+  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null;if(op==='edit_teammate')teammateEdit=null;if(op==='bulk_teammate_gender')bulkGender=false;if(op==='swap_recipients'||op==='reshuffle'){assignments=null;assignmentVersion=null}}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
  }catch(e){
   if(request===revision){
    if(op==='profile'&&e.message==='Confirm your letter before saving without edits.')profileNeedsConfirmation=true;
@@ -106,6 +106,7 @@ async function change(op,payload={},message=''){
  finally{if(request===revision){working=false;enableActions(false);if(isAdmin&&op==='add_team'&&!adminDirty)renderOrganizer(data)}}
 }
 function savedGiftCard(profile){
+ if(profile.included_without_clues)return '<div class="sealedNote"><strong>You’re in the draw.</strong><p>You haven’t saved a gift clue card.</p></div>';
  return '<article class="letterPaper savedGiftCard" aria-labelledby="savedGiftTitle" id="savedGiftTitle" tabindex="-1">'+letterHeading('SENT & SEALED')+'<p>My name is <strong>'+safe(profile.name)+'</strong>.</p><section><h4>A few things I love</h4><p>'+safe(profile.interests)+'</p></section><section><h4>If you’re looking for gift ideas</h4><p>'+safe(profile.likes)+'</p></section><section><h4>One little thing to skip</h4><p>'+safe(profile.avoid||'Nothing comes to mind!')+'</p></section><p class="letterSignoff">Happy gifting,<br><strong>'+safe(profile.name)+'</strong></p></article>';
 }
 function render(){
@@ -250,11 +251,12 @@ tabs.forEach((button,index)=>{
 const genderChoices=[['','Not set'],['woman','Woman'],['man','Man'],['non_binary','Non-binary'],['other','Other'],['prefer_not_to_say','Prefer not to say']];
 const genderName=v=>genderChoices.find(([id])=>id===(v??''))?.[1]??'Not set';
 const genderOptions=v=>genderChoices.map(([id,label])=>'<option value="'+id+'"'+(id===(v??'')?' selected':'')+'>'+label+'</option>').join('');
-function rosterRows(people,filter,status='all',canDraft=false,canEdit=false){
+function rosterRows(people,filter,status='all',canDraft=false,canEdit=false,teams=[]){
  const visible=filterRoster(people,filter,status);
  return visible.length?visible.map(person=>{
   const card=person.saved?'<details class="rosterCard"><summary>View gift card</summary><dl><dt>Interests</dt><dd>'+safe(person.interests||'Not listed')+'</dd><dt>Gifts they’d love</dt><dd>'+safe(person.likes||'Not listed')+'</dd><dt>Things to avoid</dt><dd>'+safe(person.avoid||'None listed')+'</dd>'+(person.gift_poem?'<dt>Clue poem</dt><dd>'+safe(person.gift_poem).replaceAll('\n','<br>')+'</dd>':'')+'</dl></details>':(person.draft_interests?'<span class="muted">Draft: '+safe(person.draft_interests)+'</span>':'<span class="muted">Not yet saved</span>')+(canDraft&&person.user_id?'<br><button type="button" class="quiet" data-draft-interests="'+safe(person.user_id)+'" aria-label="Edit interests for '+safe(person.name)+'">Edit interests</button>':'');
-  return '<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+safe(person.team||'Not selected')+ '</td><td>'+safe(genderName(person.gender))+'</td><td><span class="rosterStatus '+(person.saved?'saved':'pending')+'">'+(person.saved?'Saved':'Pending')+'</span></td><td>'+card+(canEdit&&person.saved&&person.user_id?'<br><button type="button" class="quiet" data-edit-teammate="'+safe(person.user_id)+'">Edit details</button>':'')+'</td><td>'+safe(date(person.joined_at))+'</td></tr>';
+  const teamCell=!person.saved&&person.user_id&&teams.length?'<form data-pending-team="'+safe(person.user_id)+'"><label class="srOnly">Team for '+safe(person.name)+'</label><select aria-label="Team for '+safe(person.name)+'" name="team_id" required><option value="">Select team</option>'+teams.map(t=>'<option value="'+safe(t.id)+'"'+(t.id===person.team_id?' selected':'')+'>'+safe(t.name)+'</option>').join('')+'</select> <button type="submit" class="quiet">Save team</button></form>':safe(person.team||'Not selected');
+  return '<tr><th scope="row">'+safe(person.name)+'</th><td>'+safe(person.email)+'</td><td>'+teamCell+ '</td><td>'+safe(genderName(person.gender))+'</td><td><span class="rosterStatus '+(person.saved?'saved':'pending')+'">'+(person.included_without_clues?'Included · no saved clues':person.saved?'Saved':'Pending')+'</span></td><td>'+card+(canEdit&&person.saved&&person.user_id?'<br><button type="button" class="quiet" data-edit-teammate="'+safe(person.user_id)+'">Edit details</button>':'')+'</td><td>'+safe(date(person.joined_at))+'</td></tr>';
  }).join(''):'<tr><td colspan="7">'+(people.length?'No teammates match those filters.':'No sign-ins or saved gift cards yet.')+'</td></tr>';
 }
 async function loadAssignments(){
@@ -265,6 +267,7 @@ async function loadAssignments(){
   const result=await act('clues_visible' in data?'assignment_admin':'assignments');
   if(session?.user.id!==actor||data?.admin!==true)return;
   assignments=Array.isArray(result?.assignments)?result.assignments:[];
+  assignmentVersion=result?.draw_version??null;
  }catch{
   if(session?.user.id!==actor||data?.admin!==true)return;
   assignmentError=true;
@@ -285,10 +288,14 @@ function renderOrganizer(d){
  const people=Array.isArray(d.roster)?d.roster:[];
  const teams=Array.isArray(d.teams)?d.teams:[];
  const pending=Array.isArray(d.pending_roster)?d.pending_roster:[];
+ const pendingWithoutTeam=pending.filter(p=>!p.team_id).length;
  const roster=[...people.map(p=>({...p,saved:true})),...pending.map(p=>({...p,saved:false}))];
  const counts=new Map(teams.map(t=>[t.name,0]));
  for(const p of people)if(p.team)counts.set(p.team,(counts.get(p.team)||0)+1);
  const missing=people.filter(p=>!p.team).length, largest=Math.max(0,...counts.values());
+ const drawCounts=new Map(counts);
+ for(const p of pending)if(p.team)drawCounts.set(p.team,(drawCounts.get(p.team)||0)+1);
+ const drawTotal=people.length+pending.length,drawLargest=Math.max(0,...drawCounts.values());
  const signupOpen=d.phase==='signup'&&new Date(d.signup_at)>new Date();
  const canDraft=d.phase==='setup'||d.phase==='signup';
  const twoDates='clues_visible' in d,canEdit=twoDates&&d.phase!=='revealed';
@@ -305,6 +312,7 @@ function renderOrganizer(d){
   if(d.phase==='drawn')h+=btn('goSettings','Set reveal dates')+btn('goAssignments','Manage assignments');
   if(d.phase==='revealed')h+=btn('goAssignments','View assignments');
   h+='</div>';
+  if(['signup','locked'].includes(d.phase)&&pendingWithoutTeam)h+='<p class="muted">Set a team for each pending sign-in in Teammates before the draw.</p>';
   if(d.phase==='signup'&&teams.length<2)h+='<p class="muted">Add at least two teams before teammates can sign up.</p>'+btn('goTeams','Add teams');
   else if(d.phase==='signup'&&people.length<2)h+='<p class="muted">You need two completed gift cards to lock signups.</p>';
   else if(d.phase==='signup'&&missing)h+='<p class="muted">'+missing+' still need to select a team.</p>';
@@ -320,7 +328,7 @@ function renderOrganizer(d){
    +'<div class="row"><button class="button primary">Save teammate details</button><button type="button" class="quiet" id="cancelTeammateDetails">Cancel</button></div></form>':'';
   const bulkForm=bulkGender?'<form id="bulkGenderForm" class="form organizerForm"><h3>Bulk edit gender</h3><p>Leave unknown values as Not set. Only organizers can see these values, and they don’t affect the draw.</p><div class="tableScroll"><table><thead><tr><th scope="col">Teammate</th><th scope="col">Gender</th></tr></thead><tbody>'+roster.filter(p=>p.user_id).map(p=>'<tr><th scope="row">'+safe(p.name)+' <small>'+safe(p.email)+'</small></th><td><select aria-label="Gender for '+safe(p.name)+'" name="'+safe(p.user_id)+'">'+genderOptions(p.gender)+'</select></td></tr>').join('')+'</tbody></table></div><div class="row"><button class="button primary">Save gender edits</button><button type="button" class="quiet" id="cancelBulkGender">Cancel</button></div></form>':'';
   const draftForm=editing?'<form id="draftInterestsForm" class="form organizerForm"><label>Draft interests for '+safe(editing.name)+'<input id="draftInterestsInput" name="interests" maxlength="300" value="'+safe(editing.draft_interests)+'" placeholder="e.g. Reading, coffee"></label><small class="muted">Separate interests with commas. Leave blank to clear the draft. They can edit it before saving their own card.'+(d.phase==='signup'&&!signupOpen?' The signup cutoff has passed. Extend it in Settings if they still need to submit.':'')+'</small><div class="row"><button class="button primary">Save draft</button><button type="button" id="cancelDraftInterests" class="quiet">Cancel</button></div></form>':'';
-  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates have signed in to Secret Santa but haven’t saved a card. People who haven’t signed in aren’t listed.</p>'+draftForm+editForm+bulkForm+'<div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button>'+ (twoDates&&roster.length?'<button type="button" class="quiet" id="openBulkGender">Bulk edit gender</button>':'') +'</div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Gender</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit)+'</tbody></table></div>';
+  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates are included in the next draw or reshuffle. Set their teams first; they don’t need to save clues.</p>'+draftForm+editForm+bulkForm+'<div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button>'+ (twoDates&&roster.length?'<button type="button" class="quiet" id="openBulkGender">Bulk edit gender</button>':'') +'</div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Gender</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit,canEdit?teams:[])+'</tbody></table></div>';
  }
  if(adminTab==='teams'){
   h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
@@ -350,6 +358,7 @@ function renderOrganizer(d){
   else {
    h+='<p>'+assignments.length+' assignments. Only organizers can see this full list.</p><button type="button" class="quiet" id="refreshAssignments">Refresh assignments</button>';
    if(twoDates&&d.phase==='drawn'){
+    if(assignmentVersion)h+='<div class="sealedNote"><strong>Reshuffle the draw</strong><p>'+(pendingWithoutTeam?'Set teams for '+pendingWithoutTeam+' pending teammate'+(pendingWithoutTeam===1?'':'s')+' in Teammates first.':d.clues_visible?'Replaces the current pairings and updates the clues gifters already see. Tell the team before reshuffling.':'Creates a new cross-team draw and includes pending teammates with a team.')+'</p><button type="button" class="quiet" id="reshuffleDraw"'+(pendingWithoutTeam?' disabled':'')+'>Reshuffle assignments</button></div>';
     const opts='<option value="">Choose a gifter</option>'+assignments.map(x=>'<option value="'+safe(x.giver_id)+'">'+safe(x.giver)+' → '+safe(x.recipient)+'</option>').join('');
     h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First assignment<select name="first_giver" required>'+opts+'</select></label><label>Second assignment<select name="second_giver" required>'+opts+'</select></label><small class="muted">Both new pairs must still be across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><div><button class="button primary">Swap recipients</button></div></form>';
    }
@@ -372,6 +381,12 @@ function renderOrganizer(d){
  if(adminTab==='assignments'&&(d.phase==='revealed'||(twoDates&&d.phase==='drawn'))&&!assignments&&!assignmentError)void loadAssignments();
  click('retryAssignments',()=>{assignmentError=false;renderOrganizer(data)});
  click('refreshAssignments',()=>{if(adminDirty&&!window.confirm('Discard the selected swap?'))return;adminDirty=false;assignments=null;assignmentError=false;renderOrganizer(data)});
+ click('reshuffleDraw',()=>{
+  if(!assignmentVersion||pendingWithoutTeam||d.phase!=='drawn')return;
+  const live=d.clues_visible===true;
+  if(!window.confirm(live?'Replace the current assignments? Gift clues are already visible and will change. Tell the team before you continue.':'Replace the current assignments with a new cross-team draw?'))return;
+  change('reshuffle',{draw_version:assignmentVersion,confirm_reshuffle:true,confirm_live_reshuffle:live},'Assignments reshuffled. Reveal dates are unchanged.');
+ });
  el('swapForm')?.addEventListener('input',()=>adminDirty=true);
  submit('swapForm',p=>{
   const x=assignments?.find(q=>q.giver_id===p.first_giver),y=assignments?.find(q=>q.giver_id===p.second_giver);
@@ -400,12 +415,13 @@ function renderOrganizer(d){
    if(team&&window.confirm('Delete “'+team.name+'”?'))change('delete_team',{team_id:team.id},'Team deleted.');
   }));
  }
- if(adminTab==='overview'&&(people.length<2||missing||largest*2>people.length)){
-  for(const id of ['lock','draw'])el(id)?.setAttribute('aria-disabled','true');
+ if(adminTab==='overview'){
+  if(people.length<2||missing||largest*2>people.length)el('lock')?.setAttribute('aria-disabled','true');
+  if(drawTotal<2||missing||pendingWithoutTeam||drawLargest*2>drawTotal)el('draw')?.setAttribute('aria-disabled','true');
  }
  click('goAssignments',()=>selectAdminTab('assignments',true));
- el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit)});
- el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit)});
+ el('teammatesFilter')?.addEventListener('input',e=>{teammatesFilter=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit,canEdit?teams:[])});
+ el('rosterStatus')?.addEventListener('change',e=>{rosterStatus=e.target.value;el('rosterRows').innerHTML=rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit,canEdit?teams:[])});
  el('rosterRows')?.addEventListener('click',e=>{
   const button=e.target.closest('[data-draft-interests]');
   if(!button||working||!canDraft||!pending.some(p=>p.user_id===button.dataset.draftInterests))return;
@@ -432,6 +448,14 @@ function renderOrganizer(d){
   const edits=roster.filter(x=>x.user_id&&Object.hasOwn(p,x.user_id)&&p[x.user_id]!== (x.gender??'')).map(x=>({user_id:x.user_id,gender:p[x.user_id]||null}));
   if(!edits.length){note('No gender changes to save.',true);return}
   change('bulk_teammate_gender',{edits},'Saved gender edits for '+edits.length+' teammate'+(edits.length===1?'.':'s.'));
+ });
+ el('rosterRows')?.addEventListener('submit',e=>{
+  const form=e.target.closest('[data-pending-team]');
+  if(!form)return;
+  e.preventDefault();
+  if(!canEdit||working||!pending.some(p=>p.user_id===form.dataset.pendingTeam))return;
+  if(adminDirty&&!window.confirm('Discard the other unsaved edits?'))return;
+  change('set_pending_team',{user_id:form.dataset.pendingTeam,team_id:new FormData(form).get('team_id')},'Team saved for the pending teammate.');
  });
  el('profileEditPolicy')?.addEventListener('input',()=>adminDirty=true);
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
