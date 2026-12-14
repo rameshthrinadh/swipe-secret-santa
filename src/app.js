@@ -117,7 +117,7 @@ function savedGiftCard(profile){
 }
 function render(){
  mail.classList.remove('letterMode');
- el('exchangeHeading').textContent=mailMode==='recipient'?'My gift recipient':'Gift exchange';
+ el('exchangeHeading').textContent=mailMode==='recipient'?'My Mystery Match':'My Letter to Santa';
  el('phaseHelp').textContent=mailMode==='recipient'?'Your Secret Santa assignment.':'A little mystery for Swipe teammates.';
  el('logout').hidden=!session;
  syncAdmin();
@@ -146,7 +146,7 @@ function render(){
   h+='<h3>'+ (p?'Your clues are tucked away.':'Signups are closed.')+'</h3><p>'+ (p?'Check back after the draw.':'You don’t have a saved gift card.')+'</p>'+btn('refresh','Check again');
  }
  if(d.phase==='drawn'||d.phase==='revealed'){
-  if(p){mail.classList.add('letterMode');h=savedGiftCard(p)+btn('viewRecipient','My gift recipient')}
+  if(p){mail.classList.add('letterMode');h=savedGiftCard(p)+btn('viewRecipient','My Mystery Match')}
   else h+='<h3>No saved gift card.</h3><p>The signup list is closed.</p>';
  }
  }else if(d.phase==='drawn'&&p){
