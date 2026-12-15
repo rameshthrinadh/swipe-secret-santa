@@ -555,4 +555,23 @@ assert.equal((await call('assignment_admin')).assignments.length,users.length+1)
 assert.equal((await call('status')).match,null);
 console.log('PASS: pending team selection, inclusion without clues, private matching, and safe organizer-only reshuffle.');
 
+
+await q('reset role');
+const pausedAssignments=await readFile(new URL('./pause_assignment_changes.sql',import.meta.url),'utf8');
+const beforePause=(await q('select swipe_santa.assignment_version() as version')).rows[0].version;
+await db.exec(pausedAssignments);
+await db.exec(pausedAssignments);
+await actor(1);
+const paused=await call('assignment_admin');
+assert.equal(paused.can_swap,false);
+assert.equal(paused.draw_version,beforePause);
+assert.equal(paused.assignments.length,users.length+1);
+await assert.rejects(call('reshuffle',{confirm_reshuffle:true,draw_version:beforePause}),/Assignment changes are paused/);
+await assert.rejects(call('swap_recipients',{}),/Assignment changes are paused/);
+assert.equal((await call('assignment_admin')).draw_version,beforePause);
+await q('reset role');
+await q('update swipe_santa.event set assignment_changes_enabled=true');
+await actor(1);
+assert.equal((await call('assignment_admin')).can_swap,true);
+console.log('PASS: assignment tools can be paused without changing the draw or hiding the roster.');
 await db.close();

@@ -59,7 +59,7 @@ const localDate=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().sli
 const indianIso=s=>new Date(s+'+05:30').toISOString();
 let session, data, opened=false, sawName=false, working=false, dirty=false, revision=0;
 let swapFeedback='';
-let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentVersion=null, assignmentPending=false, assignmentError=false;
+let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentVersion=null, assignmentChangesEnabled=false, assignmentPending=false, assignmentError=false;
 let profileNeedsConfirmation=false;
 let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null, teammateEdit=null, bulkGender=false;
 const interestOptions=suggestedInterests;
@@ -277,6 +277,7 @@ async function loadAssignments(){
   if(session?.user.id!==actor||data?.admin!==true)return;
   assignments=Array.isArray(result?.assignments)?result.assignments:[];
   assignmentVersion=result?.draw_version??null;
+  assignmentChangesEnabled=result?.can_swap===true;
  }catch{
   if(session?.user.id!==actor||data?.admin!==true)return;
   assignmentError=true;
@@ -366,7 +367,7 @@ function renderOrganizer(d){
   else if(!assignments)h+='<p role="status">Loading assignments…</p>';
   else {
    h+='<p>'+assignments.length+' assignments. Only organizers can see this full list.</p><button type="button" class="quiet" id="refreshAssignments">Refresh assignments</button>';
-   if(twoDates&&d.phase==='drawn'){
+   if(twoDates&&d.phase==='drawn'&&assignmentChangesEnabled){
     if(assignmentVersion)h+='<div class="sealedNote"><strong>Reshuffle the draw</strong><p>'+(pendingWithoutTeam?'Set teams for '+pendingWithoutTeam+' pending teammate'+(pendingWithoutTeam===1?'':'s')+' in Teammates first.':d.clues_visible?'Replaces the current pairings and updates the clues gifters already see. Tell the team before reshuffling.':'Creates a new cross-team draw and includes pending teammates with a team.')+'</p><button type="button" class="quiet" id="reshuffleDraw"'+(pendingWithoutTeam?' disabled':'')+'>Reshuffle assignments</button></div>';
     const opts='<option value="">Choose a gifter</option>'+assignments.map(x=>'<option value="'+safe(x.giver_id)+'">'+safe(x.giver)+' → '+safe(x.recipient)+'</option>').join('');
     h+='<form id="swapForm" class="form organizerForm"><h3>Swap two recipients</h3><label>First gifter<select name="first_giver" required>'+opts+'</select></label><label>Second gifter<select name="second_giver" required disabled><option value="">Choose a compatible gifter</option></select></label><small class="muted">The second list only shows swaps that keep both pairings across teams. '+(d.clues_visible?'Clues are already visible. Tell the affected gifters before changing their recipients.':'No clue changes are visible to gifters until the clue release.')+'</small><div id="swapPreview" aria-live="polite" aria-atomic="true"></div><p id="swapStatus" role="status">'+safe(swapFeedback)+'</p><div><button class="button primary" id="confirmSwap" aria-disabled="true" disabled>Confirm swap</button></div></form>';
@@ -391,7 +392,7 @@ function renderOrganizer(d){
  click('retryAssignments',()=>{assignmentError=false;renderOrganizer(data)});
  click('refreshAssignments',()=>{if(adminDirty&&!window.confirm('Discard the selected swap?'))return;adminDirty=false;assignments=null;assignmentError=false;renderOrganizer(data)});
  click('reshuffleDraw',()=>{
-  if(!assignmentVersion||pendingWithoutTeam||d.phase!=='drawn')return;
+  if(!assignmentChangesEnabled||!assignmentVersion||pendingWithoutTeam||d.phase!=='drawn')return;
   const live=d.clues_visible===true;
   if(!window.confirm(live?'Replace the current assignments? Gift clues are already visible and will change. Tell the team before you continue.':'Replace the current assignments with a new cross-team draw?'))return;
   change('reshuffle',{draw_version:assignmentVersion,confirm_reshuffle:true,confirm_live_reshuffle:live},'Assignments reshuffled. Reveal dates are unchanged.');
@@ -419,6 +420,7 @@ function renderOrganizer(d){
   paintSwap();
  }
  submit('swapForm',p=>{
+  if(!assignmentChangesEnabled)return;
   const first=assignments?.find(q=>q.giver_id===p.first_giver),second=assignments?.find(q=>q.giver_id===p.second_giver);
   const preview=swapPreview(first,second);
   if(!preview){el('swapStatus').textContent='Choose two compatible gifters.';return}
