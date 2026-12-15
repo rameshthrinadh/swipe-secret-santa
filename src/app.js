@@ -165,7 +165,7 @@ function render(){
    h+=summaryMarkup(m.summary);
   }else if(typeof m?.clue==='string'&&m.clue.trim()){
    mail.classList.add('letterMode');
-   h+='<article class="letterPaper" aria-label="Anonymous gift clues">'+letterHeading('A CLUE FROM YOUR RECIPIENT')+m.clue.split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you,<br><strong>Your mystery teammate</strong></p></article>';
+   h+='<article class="letterPaper" aria-label="Anonymous gift clues">'+letterHeading('A CLUE FROM YOUR RECIPIENT')+m.clue.split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you,<br><strong>'+safe(d.match_clue_signoff||'Your mystery elf')+'</strong></p></article>';
   }
   h+=matchNoticeMarkup(d.match_notice,safe)+btn('refresh','Check again');
   }
@@ -179,6 +179,9 @@ function render(){
   }
  }else if(d.phase==='drawn')h+='<h3>No match this time.</h3><p>You had to save a gift card before the draw to join.</p>';
  else h+='<h3>No assignment yet.</h3><p>Check back after the organizer assigns gifts.</p>'+btn('refresh','Check again');
+ if(mailMode==='exchange'&&d.own_clue_signoff&&d.clue_signoff_lines){
+  h+='<details class="sealedNote"><summary>Choose your Secret Santa sign-off</summary><p>Optional. Only your assigned gifter sees this line on the anonymous poem. It doesn’t change your saved letter.</p><form id="clueSignoffChoiceForm" class="form"><label>Your sign-off<select name="choice">'+['elf','snow_gal','snow_guy'].map(key=>'<option value="'+key+'"'+(d.own_clue_signoff===key?' selected':'')+'>'+safe(d.clue_signoff_lines[key])+'</option>').join('')+'</select></label><div><button class="button primary">Save sign-off</button></div></form></details>';
+ }
  if(!adminDirty)renderOrganizer(d);
  if(dirty)return;
  panel.innerHTML=h;
@@ -221,6 +224,7 @@ function render(){
   if(mustConfirm&&!await confirmSealedLetter())return;
   change('profile',{...p,confirm_read_only:mustConfirm},'Your letter is on its way.');
  });
+ submit('clueSignoffChoiceForm',p=>change('set_self_clue_signoff',{choice:p.choice},'Your sign-off is saved.'));
  click('viewRecipient',()=>openGiftSection('recipient'));
  click('refresh',()=>refresh(true));
  const unwrap=()=>{if(opened)return;opened=true;el('parcel')?.classList.add('opening');tone(523);setTimeout(render,reduce?0:480)};
@@ -453,6 +457,7 @@ function renderOrganizer(d){
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
   if(typeof d.match_notice_template==='string'&&d.match_notice)h+='<form id="matchNoticeForm" class="form organizerForm"><h3>My Mystery Match message</h3><p>Edit the notice below the anonymous gift clues. It disappears when names are revealed.</p><label>Heading<input name="title" required maxlength="120" value="'+safe(d.match_notice.title)+'"></label><label>Message<textarea name="body" required maxlength="600" rows="3">'+safe(d.match_notice_template)+'</textarea></label><small class="muted">Use <code>{reveal_time}</code> to insert the current name reveal date and time in IST.</small><div><button class="button primary">Save message</button></div><small class="muted">Saved preview</small>'+matchNoticeMarkup(d.match_notice,safe)+'</form><hr>';
+  if(d.clue_signoff_lines)h+='<form id="clueSignoffLinesForm" class="form organizerForm"><h3>Mystery Match sign-offs</h3><p>Customize the lines teammates can opt into. Everyone else signs as '+safe(d.clue_signoff_lines.elf)+'.</p><label>Sign-off for women<input name="snow_gal" required maxlength="100" value="'+safe(d.clue_signoff_lines.snow_gal)+'"></label><label>Sign-off for men<input name="snow_guy" required maxlength="100" value="'+safe(d.clue_signoff_lines.snow_guy)+'"></label><small class="muted">Shown only on the assigned gifter’s anonymous poem. This doesn’t share genders from the admin roster.</small><div><button class="button primary">Save sign-offs</button></div></form><hr>';
   if(['poem','summary'].includes(d.clue_style))h+='<form id="clueStyleForm" class="form organizerForm"><label>What gifters see before reveal<select name="clue_style" required><option value="poem"'+(d.clue_style==='poem'?' selected':'')+'>Poem</option><option value="summary"'+(d.clue_style==='summary'?' selected':'')+'>Gift summary</option></select></label><small class="muted">Choose a short poem or a list of interests and gift ideas. Names stay hidden until the reveal. You can switch formats after the draw.</small><div><button class="button primary">Save clue format</button></div></form><hr>';
   if(twoDates)h+='<form id="clueTimeForm" class="form organizerForm"><label>Show anonymous gift clues (IST)<input type="datetime-local" name="clues_at" required value="'+safe(localDate(d.clues_at))+'"></label><small class="muted">'+(d.phase==='revealed'?'Changing this time won’t hide names that have already been revealed.':d.phase==='drawn'?'A future time hides clues on the next refresh until they reopen. The name reveal and assignments stay the same.':'Set this now or after the draw. Nothing is shown before the draw.')+'</small><div><button class="button primary">Save gift clue time</button></div></form><hr>';
   if(twoDates&&['locked','drawn'].includes(d.phase))h+='<form id="revealForm" class="form organizerForm"><label>Reveal recipient names (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Set the gift clue time first. Names unlock after clues.</small><div><button class="button primary">Save name reveal time</button></div></form><hr>';
@@ -566,6 +571,8 @@ function renderOrganizer(d){
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
  el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
  submit('interestLimitForm',p=>change('set_interest_limit',{max_interests:p.max_interests===''?null:Number(p.max_interests)},'Interest limit saved.'));
+ el('clueSignoffLinesForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('clueSignoffLinesForm',p=>change('set_signoff_lines',{snow_gal:p.snow_gal,snow_guy:p.snow_guy},'Sign-offs saved.'));
  el('matchNoticeForm')?.addEventListener('input',()=>adminDirty=true);
  submit('matchNoticeForm',p=>change('set_match_notice',{title:p.title,body:p.body},'Mystery Match message saved.'));
  el('clueStyleForm')?.addEventListener('input',()=>adminDirty=true);
