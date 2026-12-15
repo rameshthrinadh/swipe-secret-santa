@@ -1,1 +1,1 @@
-for(const test of ['./mystery-letter.test.mjs','./recipient-swap.test.mjs','./gift-summary.test.mjs','./roster-export.test.mjs','./bulk-teammates.test.mjs','./bulk-editor.test.mjs','../supabase/test.mjs'])await import(test);
+for(const test of ['./mystery-letter.test.mjs','./recipient-swap.test.mjs','./gift-summary.test.mjs','./roster-export.test.mjs','./bulk-teammates.test.mjs','./bulk-editor.test.mjs','./match-notice.test.mjs','../supabase/test.mjs'])await import(test);

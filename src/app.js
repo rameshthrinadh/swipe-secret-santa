@@ -6,6 +6,7 @@ import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv, poemTemplateCsv } from './roster-export.js';
 import { poemImport, bulkTeammateEdits, CSV_LIMIT_BYTES } from './bulk-teammates.js';
 import { bulkGiftGrid, bulkGenderGrid } from './bulk-editor.js';
+import { matchNoticeMarkup } from './match-notice.js';
 import { summaryMarkup } from './gift-summary.js';
 import { animateMysteryLetter } from './mystery-letter.js';
 import { swapPreview, swapComparisonMarkup, compatibleSwaps } from './recipient-swap.js';
@@ -166,7 +167,7 @@ function render(){
    mail.classList.add('letterMode');
    h+='<article class="letterPaper" aria-label="Anonymous gift clues">'+letterHeading('A CLUE FROM YOUR RECIPIENT')+m.clue.split(/\n\n/).map(stanza=>'<p>'+stanza.split('\n').map(safe).join('<br>')+'</p>').join('')+'<p class="letterSignoff">Thank you,<br><strong>Your mystery teammate</strong></p></article>';
   }
-  h+='<div class="sealedNote"><strong>The name stays under wraps.</strong><p>'+(d.reveal_at?'Their name and full gift details unlock '+safe(date(d.reveal_at))+'.':'Your organizer hasn’t set the reveal time yet.')+'</p></div>'+btn('refresh','Check again');
+  h+=matchNoticeMarkup(d.match_notice,safe)+btn('refresh','Check again');
   }
  }else if(d.phase==='revealed'){
   if(!m)h+='<h3>No match this time.</h3><p>You had to save your clues before the draw to join.</p>';
@@ -451,6 +452,7 @@ function renderOrganizer(d){
  }
  if(adminTab==='settings'){
   h='<h2>Event settings</h2>';
+  if(typeof d.match_notice_template==='string'&&d.match_notice)h+='<form id="matchNoticeForm" class="form organizerForm"><h3>My Mystery Match message</h3><p>Edit the notice below the anonymous gift clues. It disappears when names are revealed.</p><label>Heading<input name="title" required maxlength="120" value="'+safe(d.match_notice.title)+'"></label><label>Message<textarea name="body" required maxlength="600" rows="3">'+safe(d.match_notice_template)+'</textarea></label><small class="muted">Use <code>{reveal_time}</code> to insert the current name reveal date and time in IST.</small><div><button class="button primary">Save message</button></div><small class="muted">Saved preview</small>'+matchNoticeMarkup(d.match_notice,safe)+'</form><hr>';
   if(['poem','summary'].includes(d.clue_style))h+='<form id="clueStyleForm" class="form organizerForm"><label>What gifters see before reveal<select name="clue_style" required><option value="poem"'+(d.clue_style==='poem'?' selected':'')+'>Poem</option><option value="summary"'+(d.clue_style==='summary'?' selected':'')+'>Gift summary</option></select></label><small class="muted">Choose a short poem or a list of interests and gift ideas. Names stay hidden until the reveal. You can switch formats after the draw.</small><div><button class="button primary">Save clue format</button></div></form><hr>';
   if(twoDates)h+='<form id="clueTimeForm" class="form organizerForm"><label>Show anonymous gift clues (IST)<input type="datetime-local" name="clues_at" required value="'+safe(localDate(d.clues_at))+'"></label><small class="muted">'+(d.phase==='revealed'?'Changing this time won’t hide names that have already been revealed.':d.phase==='drawn'?'A future time hides clues on the next refresh until they reopen. The name reveal and assignments stay the same.':'Set this now or after the draw. Nothing is shown before the draw.')+'</small><div><button class="button primary">Save gift clue time</button></div></form><hr>';
   if(twoDates&&['locked','drawn'].includes(d.phase))h+='<form id="revealForm" class="form organizerForm"><label>Reveal recipient names (IST)<input type="datetime-local" name="reveal_at" required value="'+safe(localDate(d.reveal_at))+'"></label><small class="muted">Set the gift clue time first. Names unlock after clues.</small><div><button class="button primary">Save name reveal time</button></div></form><hr>';
@@ -564,6 +566,8 @@ function renderOrganizer(d){
  submit('profileEditPolicy',p=>change('set_profile_edit_policy',{allow_profile_edits:p.allow_profile_edits==='on'},p.allow_profile_edits==='on'?'Teammates can edit saved cards.':'Saved gift cards are now read-only.'));
  el('interestLimitForm')?.addEventListener('input',()=>adminDirty=true);
  submit('interestLimitForm',p=>change('set_interest_limit',{max_interests:p.max_interests===''?null:Number(p.max_interests)},'Interest limit saved.'));
+ el('matchNoticeForm')?.addEventListener('input',()=>adminDirty=true);
+ submit('matchNoticeForm',p=>change('set_match_notice',{title:p.title,body:p.body},'Mystery Match message saved.'));
  el('clueStyleForm')?.addEventListener('input',()=>adminDirty=true);
  submit('clueStyleForm',p=>change('set_clue_style',{clue_style:p.clue_style},'Clue format saved.'));
  el('revealForm')?.addEventListener('input',()=>adminDirty=true);
