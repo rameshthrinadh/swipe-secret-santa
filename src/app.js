@@ -4,7 +4,8 @@ import { url, key, companyDomain } from './config.js';
 import { setupPlayground } from './playground.js';
 import { suggestedInterests, ideasFor } from './gift-ideas.js';
 import { filterRoster, rosterCsv, poemTemplateCsv } from './roster-export.js';
-import { poemImport, bulkTeammateEdits, POEM_LIMIT, CSV_LIMIT_BYTES } from './bulk-teammates.js';
+import { poemImport, bulkTeammateEdits, CSV_LIMIT_BYTES } from './bulk-teammates.js';
+import { bulkGiftGrid, bulkGenderGrid } from './bulk-editor.js';
 import { summaryMarkup } from './gift-summary.js';
 import { animateMysteryLetter } from './mystery-letter.js';
 import { swapPreview, swapComparisonMarkup, compatibleSwaps } from './recipient-swap.js';
@@ -15,7 +16,7 @@ const el = id => document.getElementById(id);
 const panel=el('app'), notice=el('notice'), hero=document.querySelector('.hero');
 const { tone, shake, reduce } = setupPlayground();
 const mail=el('mailDialog'), adminPage=el('adminPage'), adminPanel=el('adminApp'), world=el('world');
-const adminButton=el('openAdmin');
+const adminButton=el('openAdmin'), bulkDialog=el('bulkTeammatesDialog');
 let mailMode='exchange';
 function openGiftSection(mode){
  if(mode!==mailMode&&dirty){
@@ -38,7 +39,7 @@ adminButton.addEventListener('click',()=>{
 });
 el('closeAdmin').addEventListener('click',()=>{
  if(adminDirty&&!window.confirm('Leave without saving your settings?'))return;
- adminDirty=false;teamEdit=null;rosterEdit=null;teammateEdit=null;bulkTeammates=false;
+ adminDirty=false;teamEdit=null;rosterEdit=null;teammateEdit=null;
  const u=new URL(location.href);u.hash='';history.pushState(null,'',u);syncAdmin();adminButton.focus();
 });
 window.addEventListener('popstate',()=>{syncAdmin();if(!adminPage.hidden)renderOrganizer(data)});
@@ -62,26 +63,28 @@ let session, data, opened=false, sawName=false, working=false, dirty=false, revi
 let swapFeedback='';
 let adminTab='overview', adminDirty=false, teammatesFilter='', assignments=null, assignmentVersion=null, assignmentChangesEnabled=false, assignmentPending=false, assignmentError=false;
 let profileNeedsConfirmation=false;
-let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null, teammateEdit=null, bulkTeammates=false;
+let teamEdit=null, checkedInUser=null, rosterStatus='all', rosterEdit=null, teammateEdit=null;
+let bulkDirty=false, bulkTrigger=null;
 const interestOptions=suggestedInterests;
 let giftFilter='all';
 const interestKey=value=>value.trim().replace(/\s+/g,' ').toLowerCase();
 const chosenInterests=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
 const interestCount=v=>new Set(chosenInterests(v).map(interestKey)).size;
 
-function note(t='',admin=!adminPage.hidden){(admin?el('adminNotice'):notice).textContent=t}
+function note(t='',admin=!adminPage.hidden){(admin?(bulkDialog.open?el('bulkEditorStatus'):el('adminNotice')):notice).textContent=t}
 function syncAdmin(){
  const visible=!!session&&data?.admin===true;
  adminButton.hidden=!visible;
  const show=visible&&location.hash==='#organizer';
  if(show&&mail.open)mail.close();
+ if(!show&&bulkDialog.open)closeBulkEditor(true,false);
  adminPage.hidden=!show;
  world.hidden=show;
- if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null;rosterStatus='all';rosterEdit=null;teammateEdit=null;bulkTeammates=false}
+ if(!visible){adminPanel.replaceChildren();assignments=null;assignmentPending=false;assignmentError=false;adminDirty=false;adminTab='overview';teammatesFilter='';teamEdit=null;rosterStatus='all';rosterEdit=null;teammateEdit=null}
 
 }
 function enableActions(disabled){
- for(const root of [panel,adminPanel]) root.querySelectorAll('button').forEach(x=>x.disabled=disabled);
+ for(const root of [panel,adminPanel,bulkDialog]) root.querySelectorAll('button').forEach(x=>x.disabled=disabled);
 }
 const act = async (op,payload={})=>{
  const {data:x,error}=await auth.rpc('swipe_santa_v1',{op,payload});
@@ -100,7 +103,7 @@ async function change(op,payload={},message=''){
   if(request!==revision)return;
   if(op==='profile'){await flyLetter(mail,reduce);if(request!==revision)return;profileNeedsConfirmation=false}
   if(op==='swap_recipients')swapFeedback=message;
-  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null;if(op==='edit_teammate')teammateEdit=null;if(op==='bulk_teammate_details')bulkTeammates=false;if(op==='swap_recipients'||op==='reshuffle'){assignments=null;assignmentVersion=null}}else dirty=false;note(message,isAdmin);render();if(op==='profile')el('savedGiftTitle')?.focus();
+  data=next;if(isAdmin){adminDirty=false;if(op==='rename_team')teamEdit=null;if(op==='set_pending_interests')rosterEdit=null;if(op==='edit_teammate')teammateEdit=null;if(op==='bulk_teammate_details')closeBulkEditor(true,false);if(op==='swap_recipients'||op==='reshuffle'){assignments=null;assignmentVersion=null}}else dirty=false;note(message,isAdmin);render();if(op==='bulk_teammate_details')el(bulkTrigger)?.focus();if(op==='profile')el('savedGiftTitle')?.focus();
  }catch(e){
   if(request===revision){
    if(op==='profile'&&e.message==='Confirm your letter before saving without edits.')profileNeedsConfirmation=true;
@@ -246,7 +249,7 @@ function selectAdminTab(tab,focus=false){
  if(data?.admin!==true||adminPage.hidden||working)return;
  if(tab===adminTab){if(focus)el('adminTab-'+tab)?.focus();return}
  if(adminDirty&&!window.confirm('Switch tabs without saving your settings?'))return;
- adminDirty=false;teamEdit=null;rosterEdit=null;teammateEdit=null;bulkTeammates=false;adminTab=tab;note('',true);renderOrganizer(data);
+ adminDirty=false;teamEdit=null;rosterEdit=null;teammateEdit=null;adminTab=tab;note('',true);renderOrganizer(data);
  if(focus)el('adminTab-'+tab)?.focus();
  if(tab==='poems')refresh();
 }
@@ -296,6 +299,70 @@ async function loadAssignments(){
   }
  }
 }
+
+function closeBulkEditor(force=false,restore=true){
+ if(!bulkDialog.open)return;
+ if(!force&&(working||(bulkDirty&&!window.confirm('Discard unsaved teammate edits?'))))return;
+ bulkDialog.close();
+ bulkDialog.replaceChildren();
+ bulkDirty=false;adminDirty=false;
+ if(restore)el(bulkTrigger)?.focus();
+}
+bulkDialog.addEventListener('cancel',e=>{e.preventDefault();closeBulkEditor()});
+
+function openBulkEditor(roster,trigger){
+ if(working||bulkDialog.open||(adminDirty&&!window.confirm('Discard unsaved teammate edits?')))return;
+ rosterEdit=null;teammateEdit=null;adminDirty=false;bulkDirty=false;bulkTrigger=trigger;
+ note('',true);renderOrganizer(data);
+ bulkDialog.innerHTML='<form id="bulkTeammatesForm" class="bulkEditorForm">'
+  +'<header class="bulkEditorHeader"><div><h2 id="bulkEditorTitle" tabindex="-1">Bulk edit teammates</h2><p>Scroll across to see all CSV columns. Names stay pinned.</p></div><button type="button" id="closeBulkEditor" class="quiet">Close</button></header>'
+  +'<div class="bulkEditorTools"><div class="bulkEditorViews" role="group" aria-label="Editor view"><button type="button" id="bulkViewGifts" class="quiet" aria-pressed="true">Gift details</button><button type="button" id="bulkViewGender" class="quiet" aria-pressed="false">Gender</button></div>'
+  +'<div id="bulkPoemTools" class="bulkPoemImport"><label>Upload poems (CSV)<input id="poemCsv" type="file" accept=".csv,text/csv,text/plain" aria-describedby="poemCsvHelp"></label><button type="button" class="quiet" id="downloadPoemTemplate">Download CSV template</button><button type="button" class="quiet" id="jumpToPoems">Jump to custom poems</button><small id="poemCsvHelp">Match by work email. Review the import, then save. Keep poems anonymous.</small></div></div>'
+  +'<div id="bulkGiftScroll" class="bulkEditorScroll" tabindex="0" role="region" aria-label="Gift details, scroll horizontally and vertically">'+bulkGiftGrid(roster,safe,date)+'</div>'
+  +'<div id="bulkGenderScroll" class="bulkEditorScroll" tabindex="0" role="region" aria-label="Gender editor" hidden>'+bulkGenderGrid(roster,safe,genderOptions)+'</div>'
+  +'<footer class="bulkEditorFooter"><div><small id="bulkResetHint">Clear a custom poem and save to use the generated clue.</small><p id="bulkEditorStatus" role="status"></p></div><div class="row"><button type="button" class="quiet" id="cancelBulkTeammates">Cancel</button><button class="button primary">Save changes</button></div></footer></form>';
+ bulkDialog.showModal();
+ adminDirty=true;el('bulkEditorTitle').focus();
+ for(const id of ['closeBulkEditor','cancelBulkTeammates'])click(id,()=>closeBulkEditor());
+ function setMode(gender){
+  el('bulkGiftScroll').hidden=gender;el('bulkGenderScroll').hidden=!gender;
+  el('bulkPoemTools').hidden=gender;el('bulkResetHint').hidden=gender;
+  el('bulkViewGifts').setAttribute('aria-pressed',String(!gender));el('bulkViewGender').setAttribute('aria-pressed',String(gender));
+ }
+ click('bulkViewGifts',()=>setMode(false));click('bulkViewGender',()=>setMode(true));
+ click('jumpToPoems',()=>{
+  const scroll=el('bulkGiftScroll'),header=scroll.querySelector('thead th:nth-child(9)'),name=scroll.querySelector('thead th:first-child');
+  if(header&&name)scroll.scrollLeft+=header.getBoundingClientRect().left-scroll.getBoundingClientRect().left-name.getBoundingClientRect().width;
+ });
+ click('downloadPoemTemplate',()=>downloadCsv('swipe-secret-santa-custom-poems.csv',poemTemplateCsv(roster)));
+ el('bulkTeammatesForm').addEventListener('input',e=>{if(e.target.id!=='poemCsv')bulkDirty=true});
+ el('poemCsv').addEventListener('change',async e=>{
+  const input=e.currentTarget,file=input.files?.[0];
+  if(!file||working)return;
+  input.value='';
+  const revisionAtUpload=revision, upload=Symbol();
+  input.poemUpload=upload;
+  try{
+   if(file.size>CSV_LIMIT_BYTES)throw Error('Choose a CSV smaller than 5 MB.');
+   const csv=await file.text();
+   if(!input.isConnected||input.poemUpload!==upload||working||revision!==revisionAtUpload)return;
+   const imported=poemImport(csv,roster),form=el('bulkTeammatesForm');
+   const fields=[...imported].map(([id,poem])=>[form.elements.namedItem('custom_poem:'+id),poem]);
+   if(fields.some(([field])=>!field))throw Error('Reopen the editor and upload the CSV again.');
+   fields.forEach(([field,poem])=>{field.value=poem});
+   bulkDirty=true;
+   note(imported.size+' '+(imported.size===1?'poem loaded':'poems loaded')+'. Review, then select Save changes.',true);
+  }catch(error){if(input.isConnected&&input.poemUpload===upload)note(error.message||'Couldn’t read this CSV.',true)}
+ });
+ submit('bulkTeammatesForm',p=>{
+  const edits=bulkTeammateEdits(roster,p);
+  if(!edits.length){note('No changes to save.',true);return}
+  if(edits.length>500){note('Save up to 500 teammates at a time.',true);return}
+  if(edits.some(e=>Object.hasOwn(e,'custom_poem'))&&data.phase==='drawn'&&data.clues_visible&&data.clue_style==='poem'&&!window.confirm('Gift clues are already visible. Save these poem changes and update what affected gifters see?'))return;
+  change('bulk_teammate_details',{edits},'Saved changes for '+edits.length+' teammate'+(edits.length===1?'.':'s.'));
+ });
+}
+
 function renderOrganizer(d){
  if(d?.admin!==true||adminPage.hidden)return;
  tabs.forEach(button=>{
@@ -344,11 +411,8 @@ function renderOrganizer(d){
    +'<label>Interests<input name="interests" maxlength="300" required value="'+safe(saved.interests)+'"></label><label>Gifts they’d love<textarea name="likes" maxlength="600" required>'+safe(saved.likes)+'</textarea></label><label>Things to avoid<textarea name="avoid" maxlength="400">'+safe(saved.avoid)+'</textarea></label>'
    +(d.clues_visible?'<small class="muted">Their gifter can already see the clues. Saving updates what they see.</small>':'')
    +'<div class="row"><button class="button primary">Save teammate details</button><button type="button" class="quiet" id="cancelTeammateDetails">Cancel</button></div></form>':'';
-  const bulkForm=bulkTeammates?'<form id="bulkTeammatesForm" class="form organizerForm"><h3>Bulk edit teammates</h3><p>Edit gender and custom poems for anyone on the roster. A custom poem replaces the generated clue in Poem mode only. Keep it anonymous: don’t include names, handles, or contact details.</p>'
-   +'<div class="bulkPoemImport"><label>Upload poems (CSV)<input id="poemCsv" type="file" accept=".csv,text/csv,text/plain" aria-describedby="poemCsvHelp"></label><button type="button" class="quiet" id="downloadPoemTemplate">Download CSV template</button><small id="poemCsvHelp">Match by work email. Upload fills the table for review; blank CSV cells don’t change poems.</small><p id="poemCsvStatus" role="status"></p></div>'
-   +'<div class="tableScroll bulkTeammatesScroll"><table><thead><tr><th scope="col">Teammate</th><th scope="col">Gender</th><th scope="col">Custom poem</th></tr></thead><tbody>'+roster.filter(p=>p.user_id).map(p=>'<tr><th scope="row"><strong>'+safe(p.name)+'</strong><br><small>'+safe(p.email)+'</small></th><td><select aria-label="Gender for '+safe(p.name)+'" name="gender:'+safe(p.user_id)+'">'+genderOptions(p.gender)+'</select></td><td><textarea aria-label="Custom poem for '+safe(p.name)+'" maxlength="'+POEM_LIMIT+'" rows="3" name="custom_poem:'+safe(p.user_id)+'" placeholder="Use the generated clue">'+safe(p.custom_poem)+'</textarea></td></tr>').join('')+'</tbody></table></div><small class="muted">To remove an override, clear its text in the table and save.</small><div class="row"><button class="button primary">Save changes</button><button type="button" class="quiet" id="cancelBulkTeammates">Cancel</button></div></form>':'';
   const draftForm=editing?'<form id="draftInterestsForm" class="form organizerForm"><label>Draft interests for '+safe(editing.name)+'<input id="draftInterestsInput" name="interests" maxlength="300" value="'+safe(editing.draft_interests)+'" placeholder="e.g. Reading, coffee"></label><small class="muted">Separate interests with commas. Leave blank to clear the draft. They can edit it before saving their own card.'+(d.phase==='signup'&&!signupOpen?' The signup cutoff has passed. Extend it in Settings if they still need to submit.':'')+'</small><div class="row"><button class="button primary">Save draft</button><button type="button" id="cancelDraftInterests" class="quiet">Cancel</button></div></form>':'';
-  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates are included in the next draw or reshuffle. Set their teams first; they don’t need to save clues.</p>'+draftForm+editForm+bulkForm+'<div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button>'+ (twoDates&&roster.length?'<button type="button" class="quiet" id="openBulkTeammates">Bulk edit teammates</button>':'') +'</div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Gender</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit,canEdit?teams:[])+'</tbody></table></div>';
+  h='<h2>The nice list</h2><p><strong>'+people.length+' saved</strong> · <strong>'+pending.length+' pending</strong>. Pending teammates are included in the next draw or reshuffle. Set their teams first; they don’t need to save clues.</p>' +draftForm+editForm+'<div class="organizerToolbar"><label>Find a teammate<input id="teammatesFilter" placeholder="Name, work email, or team" value="'+safe(teammatesFilter)+'"></label><label>Card status<select id="rosterStatus"><option value="all"'+(rosterStatus==='all'?' selected':'')+'>All</option><option value="saved"'+(rosterStatus==='saved'?' selected':'')+'>Saved</option><option value="pending"'+(rosterStatus==='pending'?' selected':'')+'>Pending</option></select></label><button class="quiet" id="refreshRoster">Refresh roster</button><button type="button" class="button primary" id="exportRoster" title="Export the current teammate filter results as CSV">Export CSV</button>'+ (twoDates&&roster.length?'<button type="button" class="quiet" id="openBulkTeammates">Bulk edit teammates</button>':'') +'</div><div class="tableScroll"><table class="rosterTable"><caption class="srOnly">Secret Santa gift card completion</caption><thead><tr><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Team</th><th scope="col">Gender</th><th scope="col">Status</th><th scope="col">Gift card</th><th scope="col">Recorded</th></tr></thead><tbody id="rosterRows">'+rosterRows(roster,teammatesFilter,rosterStatus,canDraft,canEdit,canEdit?teams:[])+'</tbody></table></div>';
  }
  if(adminTab==='teams'){
   h='<h2>Teams</h2><p>Participants choose from this list. The draw always goes across teams.</p>';
@@ -469,7 +533,7 @@ function renderOrganizer(d){
   const button=e.target.closest('[data-draft-interests]');
   if(!button||working||!canDraft||!pending.some(p=>p.user_id===button.dataset.draftInterests))return;
   if(adminDirty&&!window.confirm('Discard your unsaved interests?'))return;
-  adminDirty=false;teammateEdit=null;bulkTeammates=false;rosterEdit=button.dataset.draftInterests;note('',true);renderOrganizer(data);el('draftInterestsInput')?.focus();
+  adminDirty=false;teammateEdit=null;rosterEdit=button.dataset.draftInterests;note('',true);renderOrganizer(data);el('draftInterestsInput')?.focus();
  });
  el('draftInterestsForm')?.addEventListener('input',()=>adminDirty=true);
  click('cancelDraftInterests',()=>{
@@ -481,44 +545,13 @@ function renderOrganizer(d){
   const button=e.target.closest('[data-edit-teammate]');
   if(!button||!canEdit||working||!people.some(p=>p.user_id===button.dataset.editTeammate))return;
   if(adminDirty&&!window.confirm('Discard unsaved teammate edits?'))return;
-  rosterEdit=null;bulkTeammates=false;teammateEdit=button.dataset.editTeammate;adminDirty=false;renderOrganizer(data);el('editTeammateName')?.focus();
+  rosterEdit=null;teammateEdit=button.dataset.editTeammate;adminDirty=false;renderOrganizer(data);el('editTeammateName')?.focus();
  });
- function openBulkTeammates(){
-  if(working||(adminDirty&&!window.confirm('Discard unsaved teammate edits?')))return;
-  adminDirty=false;rosterEdit=null;teammateEdit=null;bulkTeammates=true;adminTab='teammates';note('',true);renderOrganizer(data);el('poemCsv')?.focus();
- }
- click('openBulkTeammates',openBulkTeammates);
- click('manageCustomPoems',openBulkTeammates);
- click('downloadPoemTemplate',()=>downloadCsv('swipe-secret-santa-custom-poems.csv',poemTemplateCsv(roster)));
- el('poemCsv')?.addEventListener('change',async e=>{
-  const input=e.currentTarget,status=el('poemCsvStatus'),file=input.files?.[0];
-  if(!file||working)return;
-  input.value='';
-  const revisionAtUpload=revision;
-  const upload=Symbol();input.poemUpload=upload;
-  try{
-   if(file.size>CSV_LIMIT_BYTES)throw Error('Choose a CSV smaller than 5 MB.');
-   const csv=await file.text();
-   if(!input.isConnected||input.poemUpload!==upload||working||revision!==revisionAtUpload)return;
-   const imported=poemImport(csv,roster),form=el('bulkTeammatesForm');
-   const fields=[...imported].map(([id,poem])=>[form.elements.namedItem('custom_poem:'+id),poem]);
-   if(fields.some(([field])=>!field))throw Error('Refresh the roster and upload the CSV again.');
-   fields.forEach(([field,poem])=>{field.value=poem});
-   adminDirty=true;
-   status.textContent=imported.size+' '+(imported.size===1?'poem loaded':'poems loaded')+'. Review the table, then select Save changes.';
-  }catch(error){if(input.isConnected&&input.poemUpload===upload)status.textContent=error.message||'Couldn’t read this CSV.'}
- });
- for(const id of ['cancelTeammateDetails','cancelBulkTeammates'])click(id,()=>{adminDirty=false;teammateEdit=null;bulkTeammates=false;renderOrganizer(data)});
- for(const id of ['teammateDetailsForm','bulkTeammatesForm'])el(id)?.addEventListener('input',()=>adminDirty=true);
+ click('openBulkTeammates',()=>openBulkEditor(roster,'openBulkTeammates'));
+ click('manageCustomPoems',()=>openBulkEditor(roster,'manageCustomPoems'));
+ click('cancelTeammateDetails',()=>{adminDirty=false;teammateEdit=null;renderOrganizer(data)});
+ el('teammateDetailsForm')?.addEventListener('input',()=>adminDirty=true);
  submit('teammateDetailsForm',p=>change('edit_teammate',{...p,user_id:teammateEdit},'Teammate details saved.'));
- submit('bulkTeammatesForm',p=>{
-  const edits=bulkTeammateEdits(roster,p);
-  if(!edits.length){note('No changes to save.',true);return}
-  if(edits.length>500){note('Save up to 500 teammates at a time.',true);return}
-  const count=edits.filter(e=>Object.hasOwn(e,'custom_poem')).length;
-  if(count&&d.phase==='drawn'&&d.clues_visible&&d.clue_style==='poem'&&!window.confirm('Gift clues are already visible. Save these poem changes and update what affected gifters see?'))return;
-  change('bulk_teammate_details',{edits},'Saved changes for '+edits.length+' teammate'+(edits.length===1?'.':'s.'));
- });
  el('rosterRows')?.addEventListener('submit',e=>{
   const form=e.target.closest('[data-pending-team]');
   if(!form)return;
